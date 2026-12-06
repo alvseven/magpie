@@ -4,3 +4,4 @@ dist/
 .wxt/
 .env
 .DS_Store
+.vercel
