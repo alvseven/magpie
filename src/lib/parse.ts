@@ -71,7 +71,7 @@ function tweetText(result: Json) {
   if (article?.title) {
     const preview = article.preview_text ? `${String(article.preview_text).trim()}…` : '';
     const rest = text.replace(/https?:\/\/(?:x|twitter)\.com\/i\/article\/\d+/g, '').trim();
-    text = [rest, article.title, preview].filter(Boolean).join('\n\n');
+    return [decodeEntities(rest), article.title, preview].filter(Boolean).join('\n\n');
   }
   return decodeEntities(text).trim();
 }

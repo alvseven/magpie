@@ -194,10 +194,10 @@ export function App() {
         setActiveId(target.id);
         anchor.current = target.id;
         requestAnimationFrame(() => listRef.current?.querySelector(`[data-id="${target.id}"]`)?.scrollIntoView({ block: 'nearest' }));
-      } else if (event.key === 't' && (s.activeId || s.selected.size)) {
+      } else if (event.key.toLowerCase() === 't' && (s.activeId || s.selected.size)) {
         event.preventDefault();
         editorRef.current?.focus();
-      } else if (event.key === 'c' && (s.activeId || s.selected.size)) {
+      } else if (event.key.toLowerCase() === 'c' && (s.activeId || s.selected.size)) {
         event.preventDefault();
         const active = s.activeId ? s.byId.get(s.activeId) : undefined;
         void s.copy(s.selected.size ? s.results.filter((b) => s.selected.has(b.id)) : active ? [active] : []);

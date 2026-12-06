@@ -72,13 +72,13 @@ describe('parseTimeline', () => {
   });
 
   test('uses the title and preview of an article post', () => {
-    const entry = tweet('7', { article: { article_results: { result: { title: 'How indexes work', preview_text: 'A short tour of B-trees.\nStart here' } } } });
+    const entry = tweet('7', { article: { article_results: { result: { title: 'How indexes work &amp; why', preview_text: 'A short tour of B-trees.\nStart here' } } } });
     const legacy = (entry.content.itemContent.tweet_results.result as any).legacy;
     legacy.full_text = 'https://t.co/art';
     legacy.entities = { urls: [{ url: 'https://t.co/art', expanded_url: 'http://x.com/i/article/123', display_url: 'x.com/i/article/123' }] };
     legacy.extended_entities = undefined;
     const [b] = parseTimeline(timeline([entry])).bookmarks;
-    expect(b.text).toBe('How indexes work\n\nA short tour of B-trees.\nStart here…');
+    expect(b.text).toBe('How indexes work &amp; why\n\nA short tour of B-trees.\nStart here…');
     expect(b.links[0].url).toBe('http://x.com/i/article/123');
     expect(b.kinds).toEqual(['link']);
   });
