@@ -42,7 +42,7 @@ export const Row = memo(function Row({ bookmark: b, active, selected, selecting,
       </button>
       <Avatar src={b.authorAvatar} size={24} ring={active} />
       <span className={`truncate font-medium ${dead ? 'text-muted' : ''}`}>{b.authorName || b.authorHandle || 'Unavailable'}</span>
-      <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
         <span className={`min-w-0 flex-1 truncate ${dead ? 'text-faint line-through' : 'text-muted'}`}>
           {dead && !b.text ? (b.reason ?? 'Unavailable on X') : b.text.replace(/\s+/g, ' ')}
         </span>

@@ -4,6 +4,11 @@ const captions = {
   bulk: 'Select a range of posts and tag all of them at once.',
 };
 
+if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
+  captions.search = captions.search.replace('⌘K', 'Ctrl+K');
+  for (const key of document.querySelectorAll('kbd')) if (key.textContent === '⌘') key.textContent = 'Ctrl';
+}
+
 const tabs = [...document.querySelectorAll('.stage-tabs [role="tab"]')];
 const shots = [...document.querySelectorAll('.stage-frame img')];
 const panel = document.getElementById('stage');

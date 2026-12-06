@@ -6,7 +6,7 @@
     <title>magpie: search, tag and organize your X (Twitter) bookmarks</title>
     <meta
       name="description"
-      content="magpie is a free, open source Chrome extension that turns your X (Twitter) bookmarks into a searchable library with tags, filters and keyboard triage. Everything stays in your browser."
+      content="Free Chrome extension that makes your X (Twitter) bookmarks searchable, with tags, filters and keyboard triage. Everything stays in your browser."
     />
     <link rel="canonical" href="https://getmagpie.io/" />
     <meta name="theme-color" content="#f4f1ea" />
@@ -18,6 +18,7 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="magpie" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://getmagpie.io/" />
     <meta property="og:title" content="magpie: the bookmarks page X never built" />
     <meta
@@ -142,7 +143,7 @@
                 "name": "Can magpie stop working?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "X has no public bookmarks API for a free tool like this, so magpie reads your bookmarks from the X website itself. If X changes its website, syncing can stop until magpie is updated. Bookmarks you have already synced stay in your library."
+                  "text": "magpie reads your bookmarks from the X website itself rather than through an official API. If X changes its website, syncing can stop until magpie is updated. Bookmarks you have already synced stay in your library."
                 }
               }
             ]
@@ -324,11 +325,11 @@
                 <li><kbd>T</kbd> tag</li>
               </ul>
             </div>
-            <div class="shot shot-crop" style="--zoom: 128%; --x: -21.900%; --y: 0%">
+            <div class="shot shot-crop" style="--zoom: 125%; --x: -20%; --y: 0%">
               <img
-                src="/img/bulk.webp"
-                width="1280"
-                height="800"
+                src="/img/bulk-detail.webp"
+                width="1120"
+                height="720"
                 loading="lazy"
                 alt="Four selected bookmarks and a panel that applies the tags rust and css to all of them."
               />
@@ -429,38 +430,38 @@
               <tbody>
                 <tr>
                   <th scope="row">Organizing</th>
-                  <td class="yes">Unlimited tags, several per post, on any account</td>
-                  <td>Folders, with an X Premium subscription</td>
+                  <td class="yes" data-label="magpie">Unlimited tags, several per post, on any account</td>
+                  <td class="no" data-label="X bookmarks">Folders, with an X Premium subscription</td>
                 </tr>
                 <tr>
                   <th scope="row">Organize many posts at once</th>
-                  <td class="yes">Select a range and tag it</td>
-                  <td>One post at a time</td>
+                  <td class="yes" data-label="magpie">Select a range and tag it</td>
+                  <td class="no" data-label="X bookmarks">One post at a time</td>
                 </tr>
                 <tr>
                   <th scope="row">Filter by photos, videos, links or date</th>
-                  <td class="yes">Yes</td>
-                  <td>No</td>
+                  <td class="yes" data-label="magpie">Yes</td>
+                  <td class="no" data-label="X bookmarks">No</td>
                 </tr>
                 <tr>
                   <th scope="row">Sort by oldest or most liked</th>
-                  <td class="yes">Yes</td>
-                  <td>No, newest saved first only</td>
+                  <td class="yes" data-label="magpie">Yes</td>
+                  <td class="no" data-label="X bookmarks">No, newest saved first only</td>
                 </tr>
                 <tr>
                   <th scope="row">Keyboard triage</th>
-                  <td class="yes">Yes</td>
-                  <td>No</td>
+                  <td class="yes" data-label="magpie">Yes</td>
+                  <td class="no" data-label="X bookmarks">No</td>
                 </tr>
                 <tr>
                   <th scope="row">Finds deleted and unavailable posts</th>
-                  <td class="yes">Yes, in one view</td>
-                  <td>No</td>
+                  <td class="yes" data-label="magpie">Yes, in one view</td>
+                  <td class="no" data-label="X bookmarks">No</td>
                 </tr>
                 <tr>
                   <th scope="row">Price</th>
-                  <td class="yes">Free</td>
-                  <td>Free, folders need Premium</td>
+                  <td class="yes" data-label="magpie">Free</td>
+                  <td class="no" data-label="X bookmarks">Free, folders need Premium</td>
                 </tr>
               </tbody>
             </table>
@@ -553,8 +554,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
               </summary>
               <p>
-                X has no public bookmarks API for a free tool like this, so magpie reads your bookmarks from the X
-                website itself. If X changes its website, syncing can stop until magpie is updated. Bookmarks you
+                magpie reads your bookmarks from the X website itself rather than through an official API. If X changes its website, syncing can stop until magpie is updated. Bookmarks you
                 have already synced stay in your library.
               </p>
             </details>
