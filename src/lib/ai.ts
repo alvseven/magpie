@@ -16,7 +16,7 @@ export interface AiModel {
 }
 
 export const PROVIDERS: Record<Provider, { name: string; keysUrl: string; preferred: (id: string) => boolean }> = {
-  anthropic: { name: 'Anthropic', keysUrl: 'https://platform.claude.com/settings/keys', preferred: (id) => id === 'claude-opus-5-5' },
+  anthropic: { name: 'Anthropic', keysUrl: 'https://platform.claude.com/settings/keys', preferred: (id) => id === 'claude-haiku-5-5' },
   openai: { name: 'OpenAI', keysUrl: 'https://platform.openai.com/api-keys', preferred: (id) => id.includes('mini') },
 };
 
