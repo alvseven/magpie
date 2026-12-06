@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { formatCount, formatDate, postUrl } from '@/lib/format';
 import type { Bookmark, Folder, Media, Tag } from '@/lib/types';
 import { TagEditor, type TagEditorHandle } from './TagEditor';
-import { AlertIcon, CloseIcon, ExternalIcon, EyeIcon, HeartIcon, ReplyIcon, RepostIcon, TrashIcon } from './icons';
+import { AlertIcon, CloseIcon, CopyIcon, ExternalIcon, EyeIcon, HeartIcon, ReplyIcon, RepostIcon, TrashIcon } from './icons';
 import { Avatar, IconButton } from './ui';
 
 const URL_PATTERN = /(https?:\/\/[^\s]*[^\s.,;:!?])/g;
@@ -74,11 +74,12 @@ interface Props {
   folders: Folder[];
   editorRef?: Ref<TagEditorHandle>;
   onAuthor: (handle: string) => void;
+  onCopy: (targets: Bookmark[]) => void;
   onRemove: (targets: Bookmark[]) => void;
   onClose: () => void;
 }
 
-export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onRemove, onClose }: Props) {
+export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onCopy, onRemove, onClose }: Props) {
   const inFolders = folders.filter((f) => b.folderIds.includes(f.id));
   const stats: [string, ReactNode, number][] = [['Likes', <HeartIcon />, b.likes], ['Reposts', <RepostIcon />, b.reposts], ['Replies', <ReplyIcon />, b.replies], ['Views', <EyeIcon />, b.views]];
   const facts: [string, ReactNode][] = [];
@@ -110,6 +111,7 @@ export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onRem
             <p className="text-muted">Unavailable</p>
           )}
         </div>
+        <IconButton label="Copy post (C)" onClick={() => onCopy([b])}><CopyIcon /></IconButton>
         <a href={postUrl(b.authorHandle, b.id)} target="_blank" rel="noreferrer" aria-label="Open on X" title="Open on X" className="press grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink">
           <ExternalIcon />
         </a>

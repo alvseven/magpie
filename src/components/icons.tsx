@@ -16,6 +16,7 @@ export const TagIcon = (p: P) => (<Icon {...p}><path d="M20.6 13.4 13.4 20.6a2 2
 export const FolderIcon = (p: P) => (<Icon {...p}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></Icon>);
 export const TrashIcon = (p: P) => (<Icon {...p}><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" /></Icon>);
 export const ExternalIcon = (p: P) => (<Icon {...p}><path d="M14 4h6v6" /><path d="M20 4 10 14" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></Icon>);
+export const CopyIcon = (p: P) => (<Icon {...p}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Icon>);
 export const CheckIcon = (p: P) => (<Icon {...p}><path d="m5 12 5 5 9-10" /></Icon>);
 export const CloseIcon = (p: P) => (<Icon {...p}><path d="M6 6l12 12M18 6 6 18" /></Icon>);
 export const HeartIcon = (p: P) => (<Icon {...p}><path d="M12 20s-7-4.4-9-9a4.6 4.6 0 0 1 9-2 4.6 4.6 0 0 1 9 2c-2 4.6-9 9-9 9Z" /></Icon>);

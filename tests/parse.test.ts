@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { applyFilters, parseQuery, pickRediscover, type Filters } from '../src/lib/filter';
 import { bookmarkedAtFromSortIndex, parseFolders, parseTimeline } from '../src/lib/parse';
+import { formatForCopy } from '../src/lib/format';
 import type { Bookmark } from '../src/lib/types';
 
 const savedAt = Date.UTC(2026, 10, 1);
@@ -142,5 +143,22 @@ describe('filters', () => {
   test('rediscover picks distinct available bookmarks', () => {
     const picks = pickRediscover(list, 3, now);
     expect(picks.sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('copy', () => {
+  test('formats a post as plain text', () => {
+    const post = make({
+      id: '42',
+      authorName: 'Ana Dev',
+      authorHandle: 'ana',
+      text: 'Partial indexes are underrated',
+      createdAt: Date.UTC(2026, 9, 3, 12),
+      quoted: { handle: 'bob', text: 'Indexes?' },
+      media: [{ type: 'photo', thumb: 'https://pbs.twimg.com/m.jpg' }],
+    });
+    expect(formatForCopy(post)).toBe(
+      ['Ana Dev (@ana) · Oct 3, 2026', 'Partial indexes are underrated', 'Quoting @bob:\nIndexes?', 'https://pbs.twimg.com/m.jpg', 'https://x.com/ana/status/42'].join('\n\n'),
+    );
   });
 });

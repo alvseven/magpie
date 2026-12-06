@@ -20,6 +20,7 @@ Bookmarking on X takes one tap, so the pile grows and nothing in it is ever seen
 - **Triage** the untagged inbox one post at a time with the keyboard.
 - **Jump** anywhere with the command palette (`Cmd+K` or `Ctrl+K`).
 - **Browse by person** to see everything you saved from one account.
+- **Copy** a post, or a whole selection, as clean text to paste into a note or an AI assistant.
 - **Rediscover** older bookmarks you have probably forgotten.
 - **Clean up** posts that were deleted or belong to suspended accounts, and remove bookmarks on X from inside magpie.
 
@@ -48,6 +49,7 @@ It works in Chrome and Chromium browsers such as Arc, Brave and Edge.
 | `/` | Filter the current list |
 | `↑` `↓` | Move through the list |
 | `T` | Tag the open bookmark or the selection |
+| `C` | Copy the open bookmark or the selection as text |
 | `Shift`-click, `Cmd`-click | Select a range, add single rows |
 | `Esc` | Close the preview or clear the selection |
 
