@@ -29,4 +29,4 @@
 - [Home](https://getmagpie.io/): overview, comparison with X bookmarks, FAQ
 - [Privacy policy](https://getmagpie.io/privacy)
 - [Source code](https://github.com/alvseven/magpie)
-- [Download](https://github.com/alvseven/magpie/releases/latest)
+- [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/magpie/cmpjnlgenjgmbodjohafgnppddpbhcja)

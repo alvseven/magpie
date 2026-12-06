@@ -6,6 +6,8 @@
 
 <p align="center"><strong>The bookmarks page X never built.</strong><br />Search, tag and triage hundreds of saved posts without leaving your browser. Local and free.</p>
 
+<p align="center"><a href="https://getmagpie.io">getmagpie.io</a> · <a href="https://chromewebstore.google.com/detail/magpie/cmpjnlgenjgmbodjohafgnppddpbhcja">Chrome Web Store</a></p>
+
 ![The magpie dashboard: a sidebar with tags, folders and people, a list of bookmarks, and a preview of the selected post](docs/screenshot.png)
 
 Bookmarking on X takes one tap, so the pile grows and nothing in it is ever seen again. magpie is a Chrome extension that pulls every bookmark into a fast dashboard where you can find a post in seconds, sort the pile with a few keystrokes and clear out what is dead. It reads your bookmarks from your own logged-in session and keeps them in your browser; nothing is sent to a server.
@@ -23,12 +25,7 @@ Bookmarking on X takes one tap, so the pile grows and nothing in it is ever seen
 
 ## Install
 
-magpie is not on the Chrome Web Store yet, so you load it by hand.
-
-1. Download `magpie-chrome.zip` from the [latest release](https://github.com/alvseven/magpie/releases/latest) and unzip it.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and select the unzipped folder.
-4. Click the magpie icon to open the dashboard, then **Sync from X** while logged in to X.
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/magpie/cmpjnlgenjgmbodjohafgnppddpbhcja), click the magpie icon to open the dashboard, then **Sync from X** while logged in to X.
 
 To build it yourself instead, you need [Bun](https://bun.sh):
 
@@ -39,7 +36,7 @@ bun install
 bun run build
 ```
 
-Then load the `.output/chrome-mv3` folder. It is a hidden folder; on macOS press `Cmd+Shift+.` in the file picker to show it.
+Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the `.output/chrome-mv3` folder. It is a hidden folder; on macOS press `Cmd+Shift+.` in the file picker to show it.
 
 It works in Chrome and Chromium browsers such as Arc, Brave and Edge.
 
