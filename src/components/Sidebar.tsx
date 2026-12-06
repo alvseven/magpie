@@ -170,7 +170,7 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
       <div className="shrink-0 space-y-1 border-t border-shell-line p-2">
         <button onClick={onAi} className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-shell-ink hover:bg-shell-hover">
           <span className="grid w-4 place-items-center"><SparkleIcon /></span>
-          <span className="flex-1">Auto-tag with AI</span>
+          <span className="flex-1">AI tagging</span>
         </button>
         <button
           onClick={onTriage}

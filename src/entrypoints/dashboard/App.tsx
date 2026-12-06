@@ -228,7 +228,7 @@ export function App() {
     return [
       { id: 'sync', section: 'Actions', label: 'Sync from X', icon: <SyncIcon />, run: startSync },
       { id: 'triage', section: 'Actions', label: 'Triage inbox', icon: <BoltIcon />, hint: `${counts.untagged} untagged`, run: () => setTriage(true) },
-      { id: 'ai', section: 'Actions', label: 'Auto-tag inbox with AI', icon: <SparkleIcon />, run: () => setAiPanel(true) },
+      { id: 'ai', section: 'Actions', label: 'AI tagging', icon: <SparkleIcon />, run: () => setAiPanel(true) },
       go('All bookmarks', <BookmarkIcon />, { type: 'all' }),
       go('Inbox', <InboxIcon />, { type: 'untagged' }),
       ...(counts.ai ? [go('Tagged by AI', <SparkleIcon />, { type: 'ai' })] : []),

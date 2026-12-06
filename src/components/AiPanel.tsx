@@ -144,7 +144,10 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
             }}
           >
             <p className="leading-5 text-muted">
-              Optional, and off until you add a key. When you run it, magpie sends the text of your untagged posts (author, text, quoted post and link domains) and your tag names to the AI provider you choose, using your own API key. Images are never sent. The key is stored only in this browser.
+              Optional, and off until you add a key. When you run it, magpie sends the text of your untagged posts (author, text, quoted post and link domains) and your tag names to the AI provider you choose, using your own API key. Text only for now: images are not sent.
+            </p>
+            <p className="leading-5 text-muted">
+              Your key is saved in this browser only, without encryption, so anyone who can use this computer could read it. Use a key made just for magpie, so you can revoke it at any time.
             </p>
             <div>
               <p className="mb-1.5 font-medium">Provider</p>
@@ -187,7 +190,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
               <input type="checkbox" checked={settings.allowNew} disabled={running} onChange={(e) => void setMeta('ai', { ...settings, allowNew: e.target.checked })} className="mt-[3px] accent-(--accent)" />
               <span className="leading-5">
                 Let the AI create new tags
-                <span className="block text-muted">Off: it only picks from your tags, and leaves a post untagged when none fits.</span>
+                <span className="block text-muted">Off by default: the AI only picks from the tags you created, and leaves a post untagged when none fits.</span>
               </span>
             </label>
 

@@ -21,7 +21,7 @@ Bookmarking on X takes one tap, so the pile grows and nothing in it is ever seen
 - **Jump** anywhere with the command palette (`Cmd+K` or `Ctrl+K`).
 - **Browse by person** to see everything you saved from one account.
 - **Copy** a post, or a whole selection, as clean text to paste into a note or an AI assistant.
-- **Auto-tag with AI** (optional): add your own Anthropic or OpenAI key and magpie sorts the untagged inbox into your tags, or suggests tags while you triage. AI tags are marked so you can review, keep or undo them.
+- **AI tagging** (optional): add your own Anthropic or OpenAI key and magpie sorts the untagged inbox into the tags you created, or suggests tags while you triage. AI tags are marked so you can review, keep or undo them.
 - **Rediscover** older bookmarks you have probably forgotten.
 - **Clean up** posts that were deleted or belong to suspended accounts, and remove bookmarks on X from inside magpie.
 
