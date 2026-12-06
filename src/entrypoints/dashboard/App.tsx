@@ -1,14 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AiPanel } from '@/components/AiPanel';
 import { Palette, type Command } from '@/components/Palette';
 import { PaneHeader, PostText, Preview } from '@/components/Preview';
 import { Row, SkeletonRow } from '@/components/Row';
 import { Sidebar, type Author, type Counts } from '@/components/Sidebar';
 import { TagEditor, type TagEditorHandle } from '@/components/TagEditor';
 import { Triage } from '@/components/Triage';
-import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, CopyIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SyncIcon, TagIcon, TrashIcon } from '@/components/icons';
+import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, CopyIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SparkleIcon, SyncIcon, TagIcon, TrashIcon } from '@/components/icons';
 import { Avatar, Menu } from '@/components/ui';
-import { db, getMeta, getSync, setMeta } from '@/lib/db';
+import type { AiSettings } from '@/lib/ai';
+import { db, getMeta, getSync, keepAiTags, setMeta, undoAiRun, type AiRun } from '@/lib/db';
 import { MOD, MOD_K, formatForCopy } from '@/lib/format';
 import { applyFilters, pickRediscover, type Filters, type Period, type Sort, type View } from '@/lib/filter';
 import type { Bookmark, MediaKind, SyncState } from '@/lib/types';
@@ -32,6 +34,8 @@ export function App() {
   const tags = useLiveQuery(() => db.tags.orderBy('name').toArray(), [], []);
   const sync = useLiveQuery(getSync, [], { status: 'idle' } as SyncState);
   const rediscover = useLiveQuery(async () => (await getMeta<Rediscover>('rediscover')) ?? null, []);
+  const ai = useLiveQuery(async () => (await getMeta<AiSettings>('ai')) ?? null, [], null);
+  const aiRun = useLiveQuery(async () => (await getMeta<AiRun>('ai-run')) ?? null, [], null);
 
   const [filters, setFilters] = useState<Filters>({ view: { type: 'all' }, ...DEFAULTS, sort: 'saved-desc' });
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -39,6 +43,7 @@ export function App() {
   const [visible, setVisible] = useState(PAGE);
   const [palette, setPalette] = useState(false);
   const [triage, setTriage] = useState(false);
+  const [aiPanel, setAiPanel] = useState(false);
   const [notice, setNotice] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -51,7 +56,7 @@ export function App() {
   const results = useMemo(() => applyFilters(all, filters), [all, filters]);
 
   const { counts, authors } = useMemo(() => {
-    const c: Counts = { all: 0, untagged: 0, unavailable: 0, folders: new Map(), tags: new Map() };
+    const c: Counts = { all: 0, untagged: 0, ai: 0, unavailable: 0, folders: new Map(), tags: new Map() };
     const people = new Map<string, Author>();
     for (const b of all) {
       if (b.status !== 'gone') c.all++;
@@ -60,6 +65,7 @@ export function App() {
         continue;
       }
       if (!b.tags.length) c.untagged++;
+      if (b.aiTags?.length) c.ai++;
       for (const f of b.folderIds) c.folders.set(f, (c.folders.get(f) ?? 0) + 1);
       for (const t of b.tags) c.tags.set(t, (c.tags.get(t) ?? 0) + 1);
       if (!b.authorHandle) continue;
@@ -70,6 +76,16 @@ export function App() {
     }
     return { counts: c, authors: [...people.values()].sort((a, b) => b.count - a.count || a.handle.localeCompare(b.handle)) };
   }, [all]);
+
+  const undoable = useMemo(
+    () => (aiRun?.items ?? []).filter((item) => item.tags.some((t) => byId.get(item.id)?.aiTags?.includes(t))).length,
+    [aiRun, byId],
+  );
+  const undoRun = useCallback(async (count: number) => {
+    if (!confirm(`Remove the AI tags from ${count === 1 ? 'the 1 post' : `the ${count} posts`} you haven't kept yet? Tags you kept stay.`)) return false;
+    await undoAiRun();
+    return true;
+  }, []);
 
   const update = useCallback((patch: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...patch }));
@@ -167,18 +183,18 @@ export function App() {
   }, []);
   const search = useCallback((query: string) => update({ view: { type: 'all' }, ...DEFAULTS, query }), [update]);
 
-  const stateRef = useRef({ results, activeId, selected, palette, triage, byId, copy });
-  stateRef.current = { results, activeId, selected, palette, triage, byId, copy };
+  const stateRef = useRef({ results, activeId, selected, palette, triage, aiPanel, byId, copy });
+  stateRef.current = { results, activeId, selected, palette, triage, aiPanel, byId, copy };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const s = stateRef.current;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (!s.triage) setPalette((v) => !v);
+        if (!s.triage && !s.aiPanel) setPalette((v) => !v);
         return;
       }
-      if (s.palette || s.triage || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (s.palette || s.triage || s.aiPanel || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((event.target as HTMLElement).tagName);
       if (typing) return;
       if (event.key === '/') {
@@ -222,8 +238,10 @@ export function App() {
     return [
       { id: 'sync', section: 'Actions', label: 'Sync from X', icon: <SyncIcon />, run: startSync },
       { id: 'triage', section: 'Actions', label: 'Triage inbox', icon: <BoltIcon />, hint: `${counts.untagged} untagged`, run: () => setTriage(true) },
+      { id: 'ai', section: 'Actions', label: 'AI tagging', icon: <SparkleIcon />, run: () => setAiPanel(true) },
       go('All bookmarks', <BookmarkIcon />, { type: 'all' }),
       go('Inbox', <InboxIcon />, { type: 'untagged' }),
+      ...(counts.ai ? [go('Tagged by AI', <SparkleIcon />, { type: 'ai' })] : []),
       go('Unavailable', <AlertIcon />, { type: 'unavailable' }),
       ...tags.map((t) => go(t.name, <TagIcon />, { type: 'tag', id: t.name }, 'tag')),
       ...folders.map((f) => go(f.name, <FolderIcon />, { type: 'folder', id: f.id }, 'X folder')),
@@ -236,7 +254,7 @@ export function App() {
         run: () => goTo({ type: 'author', id: a.handle }),
       })),
     ];
-  }, [tags, folders, authors, counts.untagged, goTo, startSync]);
+  }, [tags, folders, authors, counts.untagged, counts.ai, goTo, startSync]);
 
   const loading = !bookmarks;
 
@@ -275,24 +293,40 @@ export function App() {
         ? view.id
         : view.type === 'author'
           ? `@${view.id}`
-          : { all: 'All bookmarks', untagged: 'Inbox', unavailable: 'Unavailable' }[view.type];
+          : { all: 'All bookmarks', untagged: 'Inbox', ai: 'Tagged by AI', unavailable: 'Unavailable' }[view.type];
   const emptyCopy = filtered
     ? 'No bookmarks match these filters.'
-    : { untagged: 'Inbox zero. Every bookmark has a tag.', unavailable: 'Nothing is unavailable. Deleted posts and suspended accounts show up here after a sync.' }[view.type as string] ?? 'Nothing here yet.';
+    : { untagged: 'Inbox zero. Every bookmark has a tag.', ai: 'No AI tags waiting for review.', unavailable: 'Nothing is unavailable. Deleted posts and suspended accounts show up here after a sync.' }[view.type as string] ?? 'Nothing here yet.';
 
   return (
     <div className="grid h-full grid-cols-[224px_minmax(0,1fr)_clamp(320px,28vw,400px)] grid-rows-[minmax(0,1fr)]">
-      <Sidebar view={view} onView={goTo} counts={counts} folders={folders} tags={tags} authors={authors} sync={sync} onSync={startSync} onPalette={() => setPalette(true)} onTriage={() => setTriage(true)} />
+      <Sidebar view={view} onView={goTo} counts={counts} folders={folders} tags={tags} authors={authors} sync={sync} onSync={startSync} onPalette={() => setPalette(true)} onTriage={() => setTriage(true)} onAi={() => setAiPanel(true)} />
 
       <main className="flex min-h-0 min-w-0 flex-col bg-surface">
         <header className="shrink-0 border-b border-line">
           <div className="flex h-14 items-center gap-2 px-4">
             <h1 className="truncate text-[15px] font-semibold tracking-[-0.01em]">{title}</h1>
             <span className="text-muted">{loading ? '' : results.length}</span>
+            <span className="flex-1" />
+            {view.type === 'ai' && results.length > 0 && (
+              <>
+                {undoable > 0 && <button onClick={() => void undoRun(undoable)} className="press h-7 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">Undo last run</button>}
+                <button
+                  onClick={() => {
+                    if (selected.size) return void keepAiTags([...selected]);
+                    if (results.length > 1 && !confirm(`Mark all ${results.length} posts as reviewed? They keep their tags and leave this list.`)) return;
+                    void keepAiTags(results.map((b) => b.id));
+                  }}
+                  className="press h-7 rounded-md border border-line px-2 hover:bg-raised"
+                >
+                  {selected.size ? `Keep ${selected.size} selected` : `Keep all ${results.length}`}
+                </button>
+              </>
+            )}
             <button
               onClick={() => setSelected(allSelected ? new Set() : new Set(results.map((b) => b.id)))}
               disabled={!results.length}
-              className="stack ml-auto h-7 items-center rounded-md px-2 text-muted hover:bg-raised hover:text-ink disabled:invisible"
+              className="stack h-7 items-center rounded-md px-2 text-muted hover:bg-raised hover:text-ink disabled:invisible"
             >
               <span data-hidden={allSelected ? '' : undefined}>Select all</span>
               <span data-hidden={allSelected ? undefined : ''}>Deselect all</span>
@@ -402,10 +436,25 @@ export function App() {
           bookmarks={all}
           tags={tags}
           tagCounts={counts.tags}
+          ai={ai}
           onExit={(removals) => {
             setTriage(false);
             void remove(removals);
           }}
+        />
+      )}
+      {aiPanel && (
+        <AiPanel
+          settings={ai}
+          undoable={undoable}
+          onUndo={() => undoRun(undoable)}
+          bookmarks={all}
+          tags={tags}
+          onReview={() => {
+            setAiPanel(false);
+            goTo({ type: 'ai' });
+          }}
+          onClose={() => setAiPanel(false)}
         />
       )}
       {notice && <div role="status" className="fade fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-md bg-solid px-3 py-2 text-on-solid shadow-pop">{notice}</div>}

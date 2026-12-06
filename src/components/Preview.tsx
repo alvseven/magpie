@@ -1,8 +1,9 @@
 import type { ReactNode, Ref } from 'react';
+import { keepAiTags } from '@/lib/db';
 import { formatCount, formatDate, postUrl } from '@/lib/format';
 import type { Bookmark, Folder, Media, Tag } from '@/lib/types';
 import { TagEditor, type TagEditorHandle } from './TagEditor';
-import { AlertIcon, CloseIcon, CopyIcon, ExternalIcon, EyeIcon, HeartIcon, ReplyIcon, RepostIcon, TrashIcon } from './icons';
+import { AlertIcon, CloseIcon, CopyIcon, ExternalIcon, EyeIcon, HeartIcon, ReplyIcon, RepostIcon, SparkleIcon, TrashIcon } from './icons';
 import { Avatar, IconButton } from './ui';
 
 const URL_PATTERN = /(https?:\/\/[^\s]*[^\s.,;:!?])/g;
@@ -147,6 +148,13 @@ export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onCop
           Tags <span className="kbd text-faint">T</span>
         </p>
         <TagEditor ref={editorRef} targets={[b]} tags={tags} placement="above" />
+        {b.aiTags?.length ? (
+          <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
+            <SparkleIcon width={13} height={13} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1 truncate">AI added {b.aiTags.join(', ')}</span>
+            <button onClick={() => void keepAiTags([b.id])} className="press h-6 shrink-0 rounded-md border border-line px-2 text-ink hover:bg-raised">Keep</button>
+          </p>
+        ) : null}
       </footer>
     </div>
   );

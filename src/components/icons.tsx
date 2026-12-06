@@ -27,6 +27,7 @@ export const ImageIcon = (p: P) => (<Icon {...p}><rect x="3" y="4" width="18" he
 export const VideoIcon = (p: P) => (<Icon {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3Z" /></Icon>);
 export const LinkIcon = (p: P) => (<Icon {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.700-5.700l-1 1" /><path d="M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1" /></Icon>);
 export const ChevronIcon = (p: P) => (<Icon {...p}><path d="m7 10 5 5 5-5" /></Icon>);
+export const SparkleIcon = (p: P) => (<Icon {...p}><path d="M11 3.5 12.9 9l5.6 2-5.6 2L11 18.500 9.100 13l-5.600-2 5.600-2Z" /><path d="M18.500 15.500l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8Z" /></Icon>);
 export const BoltIcon = (p: P) => (<Icon {...p}><path d="M13 3 5 13h6l-1 8 8-10h-6Z" /></Icon>);
 export const RepostIcon = (p: P) => (<Icon {...p}><path d="M4 12V9a3 3 0 0 1 3-3h10l-3-3" /><path d="M20 12v3a3 3 0 0 1-3 3H7l3 3" /></Icon>);
 export const ReplyIcon = (p: P) => (<Icon {...p}><path d="M21 12a8 8 0 0 1-11.500 7.200L4 20l1-4.500A8 8 0 1 1 21 12Z" /></Icon>);
