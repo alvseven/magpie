@@ -4,7 +4,7 @@ import type { Bookmark } from '@/lib/types';
 import { CheckIcon, HeartIcon, LinkIcon, VideoIcon } from './icons';
 import { Avatar, TagChip } from './ui';
 
-export const ROW_GRID = 'grid grid-cols-[16px_24px_minmax(0,136px)_minmax(0,1fr)_28px_60px] items-center gap-x-3 px-4';
+export const ROW_GRID = 'grid grid-cols-[16px_24px_minmax(0,136px)_minmax(0,1fr)_28px_60px] select-none items-center gap-x-3 px-4';
 
 interface Props {
   bookmark: Bookmark;
@@ -42,7 +42,7 @@ export const Row = memo(function Row({ bookmark: b, active, selected, selecting,
       </button>
       <Avatar src={b.authorAvatar} size={24} ring={active} />
       <span className={`truncate font-medium ${dead ? 'text-muted' : ''}`}>{b.authorName || b.authorHandle || 'Unavailable'}</span>
-      <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
         <span className={`min-w-0 flex-1 truncate ${dead ? 'text-faint line-through' : 'text-muted'}`}>
           {dead && !b.text ? (b.reason ?? 'Unavailable on X') : b.text.replace(/\s+/g, ' ')}
         </span>
