@@ -1,3 +1,5 @@
+import type { Bookmark } from './types';
+
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' });
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -33,3 +35,14 @@ export const MOD = mac ? '⌘' : 'Ctrl';
 export const MOD_K = mac ? '⌘K' : 'Ctrl K';
 
 export const postUrl = (handle: string, id: string) => `https://x.com/${handle || 'i'}/status/${id}`;
+
+export function formatForCopy(b: Bookmark) {
+  const author = b.authorHandle ? `${b.authorName || b.authorHandle} (@${b.authorHandle})` : 'Unknown author';
+  const parts = [[author, formatDate(b.createdAt)].filter(Boolean).join(' · ')];
+  if (b.text) parts.push(b.text);
+  if (b.quoted) parts.push(`Quoting @${b.quoted.handle}:\n${b.quoted.text}`);
+  const media = b.media.map((m) => m.videoUrl ?? m.thumb).filter(Boolean);
+  if (media.length) parts.push(media.join('\n'));
+  parts.push(postUrl(b.authorHandle, b.id));
+  return parts.join('\n\n');
+}

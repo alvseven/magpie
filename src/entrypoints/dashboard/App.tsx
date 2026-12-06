@@ -6,10 +6,10 @@ import { Row, SkeletonRow } from '@/components/Row';
 import { Sidebar, type Author, type Counts } from '@/components/Sidebar';
 import { TagEditor, type TagEditorHandle } from '@/components/TagEditor';
 import { Triage } from '@/components/Triage';
-import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SyncIcon, TagIcon, TrashIcon } from '@/components/icons';
+import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, CopyIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SyncIcon, TagIcon, TrashIcon } from '@/components/icons';
 import { Avatar, Menu } from '@/components/ui';
 import { db, getMeta, getSync, setMeta } from '@/lib/db';
-import { MOD, MOD_K } from '@/lib/format';
+import { MOD, MOD_K, formatForCopy } from '@/lib/format';
 import { applyFilters, pickRediscover, type Filters, type Period, type Sort, type View } from '@/lib/filter';
 import type { Bookmark, MediaKind, SyncState } from '@/lib/types';
 
@@ -150,6 +150,16 @@ export function App() {
     setNotice(failed ? `Couldn't remove ${failed} on X. Check that you're logged in and try again.` : 'Removed from X.');
   }, []);
 
+  const copy = useCallback(async (targets: Bookmark[]) => {
+    if (!targets.length) return;
+    try {
+      await navigator.clipboard.writeText(targets.map(formatForCopy).join('\n\n---\n\n'));
+      setNotice(targets.length === 1 ? 'Post copied.' : `${targets.length} posts copied.`);
+    } catch {
+      setNotice("Couldn't copy. Click the page and try again.");
+    }
+  }, []);
+
   const startSync = useCallback(() => void browser.runtime.sendMessage({ type: 'mp:start-sync' }), []);
   const openPost = useCallback((id: string) => {
     setSelected(new Set());
@@ -157,8 +167,8 @@ export function App() {
   }, []);
   const search = useCallback((query: string) => update({ view: { type: 'all' }, ...DEFAULTS, query }), [update]);
 
-  const stateRef = useRef({ results, activeId, selected, palette, triage });
-  stateRef.current = { results, activeId, selected, palette, triage };
+  const stateRef = useRef({ results, activeId, selected, palette, triage, byId, copy });
+  stateRef.current = { results, activeId, selected, palette, triage, byId, copy };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -184,9 +194,13 @@ export function App() {
         setActiveId(target.id);
         anchor.current = target.id;
         requestAnimationFrame(() => listRef.current?.querySelector(`[data-id="${target.id}"]`)?.scrollIntoView({ block: 'nearest' }));
-      } else if (event.key === 't' && (s.activeId || s.selected.size)) {
+      } else if (event.key.toLowerCase() === 't' && (s.activeId || s.selected.size)) {
         event.preventDefault();
         editorRef.current?.focus();
+      } else if (event.key.toLowerCase() === 'c' && (s.activeId || s.selected.size)) {
+        event.preventDefault();
+        const active = s.activeId ? s.byId.get(s.activeId) : undefined;
+        void s.copy(s.selected.size ? s.results.filter((b) => s.selected.has(b.id)) : active ? [active] : []);
       } else if (event.key === 'Escape') {
         if (s.selected.size) setSelected(new Set());
         else setActiveId(null);
@@ -341,6 +355,9 @@ export function App() {
                 <p className="mb-1.5 flex items-center justify-between font-medium">Tags for all selected <span className="kbd text-faint">T</span></p>
                 <TagEditor ref={editorRef} targets={selectedBookmarks} tags={tags} />
               </div>
+              <button onClick={() => void copy(selectedBookmarks)} className="press flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line hover:bg-raised">
+                <CopyIcon /> Copy {selected.size === 1 ? 'post' : `${selected.size} posts`}
+              </button>
               <button onClick={() => void remove(selectedBookmarks)} className="press flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line text-danger hover:bg-raised">
                 <TrashIcon /> Remove from X
               </button>
@@ -348,7 +365,7 @@ export function App() {
             </div>
           </div>
         ) : active ? (
-          <Preview key={active.id} bookmark={active} tags={tags} folders={folders} editorRef={editorRef} onAuthor={(handle) => goTo({ type: 'author', id: handle })} onRemove={remove} onClose={() => setActiveId(null)} />
+          <Preview key={active.id} bookmark={active} tags={tags} folders={folders} editorRef={editorRef} onAuthor={(handle) => goTo({ type: 'author', id: handle })} onCopy={copy} onRemove={remove} onClose={() => setActiveId(null)} />
         ) : (
           <div className="flex h-full flex-col">
             <PaneHeader>
@@ -371,7 +388,7 @@ export function App() {
               ))}
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-2 border-t border-line p-4 text-[12px] text-muted">
-              {([[MOD_K, 'Search everything'], ['/', 'Filter this list'], ['↑↓', 'Move through list'], ['T', 'Tag'], ['esc', 'Close or deselect']] as const).map(([key, label]) => (
+              {([[MOD_K, 'Search everything'], ['/', 'Filter this list'], ['↑↓', 'Move through list'], ['T', 'Tag'], ['C', 'Copy post'], ['esc', 'Close or deselect']] as const).map(([key, label]) => (
                 <span key={key} className="flex items-center gap-2"><span className="kbd">{key}</span>{label}</span>
               ))}
             </div>

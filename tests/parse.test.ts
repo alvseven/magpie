@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { applyFilters, parseQuery, pickRediscover, type Filters } from '../src/lib/filter';
 import { bookmarkedAtFromSortIndex, parseFolders, parseTimeline } from '../src/lib/parse';
+import { formatForCopy } from '../src/lib/format';
 import type { Bookmark } from '../src/lib/types';
 
 const savedAt = Date.UTC(2026, 10, 1);
@@ -68,6 +69,18 @@ describe('parseTimeline', () => {
     result.core.user_results.result = { rest_id: '9', legacy: { screen_name: 'old', name: 'Old Shape', profile_image_url_https: 'x' } };
     entry.content.itemContent.tweet_results.result = { __typename: 'TweetWithVisibilityResults', tweet: result } as any;
     expect(parseTimeline(timeline([entry])).bookmarks[0]).toMatchObject({ authorHandle: 'old', unavailable: false });
+  });
+
+  test('uses the title and preview of an article post', () => {
+    const entry = tweet('7', { article: { article_results: { result: { title: 'How indexes work &amp; why', preview_text: 'A short tour of B-trees.\nStart here' } } } });
+    const legacy = (entry.content.itemContent.tweet_results.result as any).legacy;
+    legacy.full_text = 'https://t.co/art';
+    legacy.entities = { urls: [{ url: 'https://t.co/art', expanded_url: 'http://x.com/i/article/123', display_url: 'x.com/i/article/123' }] };
+    legacy.extended_entities = undefined;
+    const [b] = parseTimeline(timeline([entry])).bookmarks;
+    expect(b.text).toBe('How indexes work &amp; why\n\nA short tour of B-trees.\nStart here…');
+    expect(b.links[0].url).toBe('http://x.com/i/article/123');
+    expect(b.kinds).toEqual(['link']);
   });
 
   test('prefers long-form note text', () => {
@@ -142,5 +155,22 @@ describe('filters', () => {
   test('rediscover picks distinct available bookmarks', () => {
     const picks = pickRediscover(list, 3, now);
     expect(picks.sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('copy', () => {
+  test('formats a post as plain text', () => {
+    const post = make({
+      id: '42',
+      authorName: 'Ana Dev',
+      authorHandle: 'ana',
+      text: 'Partial indexes are underrated',
+      createdAt: Date.UTC(2026, 9, 3, 12),
+      quoted: { handle: 'bob', text: 'Indexes?' },
+      media: [{ type: 'photo', thumb: 'https://pbs.twimg.com/m.jpg' }],
+    });
+    expect(formatForCopy(post)).toBe(
+      ['Ana Dev (@ana) · Oct 3, 2026', 'Partial indexes are underrated', 'Quoting @bob:\nIndexes?', 'https://pbs.twimg.com/m.jpg', 'https://x.com/ana/status/42'].join('\n\n'),
+    );
   });
 });
