@@ -67,6 +67,12 @@ function tweetText(result: Json) {
   const urls: Json[] = note?.entity_set?.urls ?? legacy.entities?.urls ?? [];
   for (const u of urls) if (u.url && u.expanded_url) text = text.split(u.url).join(u.expanded_url);
   for (const m of legacy.entities?.media ?? []) if (m.url) text = text.split(m.url).join('');
+  const article = result.article?.article_results?.result;
+  if (article?.title) {
+    const preview = article.preview_text ? `${String(article.preview_text).trim()}…` : '';
+    const rest = text.replace(/https?:\/\/(?:x|twitter)\.com\/i\/article\/\d+/g, '').trim();
+    text = [rest, article.title, preview].filter(Boolean).join('\n\n');
+  }
   return decodeEntities(text).trim();
 }
 
