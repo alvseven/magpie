@@ -91,7 +91,7 @@ function parseTweet(entryId: string, sortIndex: string | undefined, raw: Json): 
   });
 
   const links: Link[] = (note?.entity_set?.urls ?? legacy.entities?.urls ?? [])
-    .filter((u: Json) => u.expanded_url)
+    .filter((u: Json) => /^https?:\/\//i.test(u.expanded_url ?? ''))
     .map((u: Json) => ({ url: u.expanded_url, display: u.display_url ?? u.expanded_url, domain: domainOf(u.expanded_url) }));
 
   const kinds: MediaKind[] = [];

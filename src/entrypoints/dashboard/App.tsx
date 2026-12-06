@@ -9,6 +9,7 @@ import { Triage } from '@/components/Triage';
 import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SyncIcon, TagIcon, TrashIcon } from '@/components/icons';
 import { Avatar, Menu } from '@/components/ui';
 import { db, getMeta, getSync, setMeta } from '@/lib/db';
+import { MOD, MOD_K } from '@/lib/format';
 import { applyFilters, pickRediscover, type Filters, type Period, type Sort, type View } from '@/lib/filter';
 import type { Bookmark, MediaKind, SyncState } from '@/lib/types';
 
@@ -144,7 +145,7 @@ export function App() {
     setActiveId((id) => (id && targets.some((t) => t.id === id) ? null : id));
     if (!onX.length) return;
     setNotice(`Removing ${onX.length === 1 ? 'bookmark' : `${onX.length} bookmarks`} on X…`);
-    const result = await browser.runtime.sendMessage({ type: 'mp:unbookmark', ids: onX.map((b) => b.id) });
+    const result = await browser.runtime.sendMessage({ type: 'mp:unbookmark', ids: onX.map((b) => b.id) }).catch(() => undefined);
     const failed = result?.failed?.length ?? onX.length;
     setNotice(failed ? `Couldn't remove ${failed} on X. Check that you're logged in and try again.` : 'Removed from X.');
   }, []);
@@ -343,7 +344,7 @@ export function App() {
               <button onClick={() => void remove(selectedBookmarks)} className="press flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line text-danger hover:bg-raised">
                 <TrashIcon /> Remove from X
               </button>
-              <p className="text-[12px] leading-[18px] text-faint">Shift-click a row to select a range. ⌘-click adds single rows.</p>
+              <p className="text-[12px] leading-[18px] text-faint">Shift-click a row to select a range. {MOD}-click adds single rows.</p>
             </div>
           </div>
         ) : active ? (
@@ -370,7 +371,7 @@ export function App() {
               ))}
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-2 border-t border-line p-4 text-[12px] text-muted">
-              {([['⌘K', 'Search everything'], ['/', 'Filter this list'], ['↑↓', 'Move through list'], ['T', 'Tag'], ['esc', 'Close or deselect']] as const).map(([key, label]) => (
+              {([[MOD_K, 'Search everything'], ['/', 'Filter this list'], ['↑↓', 'Move through list'], ['T', 'Tag'], ['esc', 'Close or deselect']] as const).map(([key, label]) => (
                 <span key={key} className="flex items-center gap-2"><span className="kbd">{key}</span>{label}</span>
               ))}
             </div>

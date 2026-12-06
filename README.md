@@ -56,7 +56,7 @@ In triage: `1`–`9` apply your most used tags, `N` adds a new one, `←` `→` 
 ## Privacy
 
 - Bookmarks, tags and settings are stored in your browser's IndexedDB.
-- magpie only talks to `x.com`, using the session you are already logged in with.
+- magpie only talks to X, using the session you are already logged in with.
 - There is no account, no analytics and no backend.
 
 The full policy is in [PRIVACY.md](PRIVACY.md).

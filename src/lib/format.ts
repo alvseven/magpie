@@ -28,4 +28,8 @@ export function tagHue(name: string) {
   return hash % 360;
 }
 
+const mac = typeof navigator === 'undefined' || /Mac|iPhone|iPad/.test(navigator.platform);
+export const MOD = mac ? '⌘' : 'Ctrl';
+export const MOD_K = mac ? '⌘K' : 'Ctrl K';
+
 export const postUrl = (handle: string, id: string) => `https://x.com/${handle || 'i'}/status/${id}`;
