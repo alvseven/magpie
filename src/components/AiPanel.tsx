@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiError, PROVIDERS, explain, listModels, pickModel, tagBatch, toBatches, type AiModel, type AiSettings, type Provider } from '@/lib/ai';
-import { applyAiTags, db, setMeta, undoAiRun, type AiRun } from '@/lib/db';
+import { addTag, applyAiTags, db, setMeta, undoAiRun, type AiRun } from '@/lib/db';
 import type { Bookmark, Tag } from '@/lib/types';
 import { CloseIcon, SparkleIcon } from './icons';
+import { TagChip } from './ui';
 
 interface Props {
   settings: AiSettings | null;
@@ -34,6 +35,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [draft, setDraft] = useState('');
   const abort = useRef<AbortController | null>(null);
 
   const inbox = useMemo(() => bookmarks.filter((b) => b.status === 'ok' && !b.tags.length).sort((a, b) => b.order - a.order), [bookmarks]);
@@ -174,23 +176,31 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
           </form>
         ) : (
           <div className="space-y-4 p-4">
-            <div className="flex items-end gap-2">
-              <label className="min-w-0 flex-1">
-                <span className="mb-1.5 block font-medium">{PROVIDERS[settings.provider].name} model</span>
-                <select value={settings.model} disabled={running} onChange={(e) => void setMeta('ai', { ...settings, model: e.target.value })} className={field}>
-                  {(models.length ? models : [{ id: settings.model, name: settings.model }]).map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
-              </label>
-              <button onClick={() => setEditing(true)} disabled={running} className={quiet}>Change key</button>
+            <div>
+              <p className="font-medium">Your tags</p>
+              <p className="mb-2 leading-5 text-muted">The AI sorts your posts into these. Add the ones you want, then run it.</p>
+              {tags.length > 0 && (
+                <div className="mb-2 flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                  {tags.map((t) => <TagChip key={t.name} name={t.name} />)}
+                </div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = draft.trim();
+                  if (name && !tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) void addTag([], name);
+                  setDraft('');
+                }}
+              >
+                <input value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus disabled={running} placeholder="Type a tag and press Enter" aria-label="New tag" className={field} />
+              </form>
             </div>
 
             <label className="flex items-start gap-2.5">
               <input type="checkbox" checked={settings.allowNew} disabled={running} onChange={(e) => void setMeta('ai', { ...settings, allowNew: e.target.checked })} className="mt-[3px] accent-(--accent)" />
               <span className="leading-5">
-                Let the AI create new tags
-                <span className="block text-muted">Off by default: the AI only picks from the tags you created, and leaves a post untagged when none fits.</span>
+                Also let the AI create new tags
+                <span className="block text-muted">Off by default: the AI only picks from your tags above, and leaves a post untagged when none fits.</span>
               </span>
             </label>
 
@@ -224,7 +234,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
                     {!inbox.length
                       ? 'Your inbox is empty. There is nothing to tag.'
                       : needsTags
-                        ? 'Create a few tags first, or let the AI create them, so it has something to pick from.'
+                        ? 'Add at least one tag above, or let the AI create them, so it has something to pick from.'
                         : 'Tags every untagged post in your inbox. AI tags are marked so you can review or undo them. This uses your own API credit.'}
                   </p>
                   <div className="flex items-center justify-end gap-2">
@@ -237,7 +247,20 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
               )}
             </div>
 
-            <button onClick={() => void turnOff()} disabled={running} className="text-muted underline-offset-2 hover:text-danger hover:underline">Remove key and turn off</button>
+            <div className="space-y-2.5 border-t border-line pt-4">
+            <div className="flex items-end gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1.5 block font-medium">{PROVIDERS[settings.provider].name} model</span>
+                  <select value={settings.model} disabled={running} onChange={(e) => void setMeta('ai', { ...settings, model: e.target.value })} className={field}>
+                    {(models.length ? models : [{ id: settings.model, name: settings.model }]).map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <button onClick={() => setEditing(true)} disabled={running} className={quiet}>Change key</button>
+              </div>
+              <button onClick={() => void turnOff()} disabled={running} className="text-muted underline-offset-2 hover:text-danger hover:underline">Remove key and turn off</button>
+            </div>
           </div>
         )}
       </div>
