@@ -1,0 +1,32 @@
+# magpie
+
+> magpie is a free, open source Chrome extension that turns your X (Twitter) bookmarks into a searchable library with tags, filters and keyboard triage. All data is stored locally in the browser.
+
+## Facts
+
+- What it is: a browser extension for organizing X (Twitter) bookmarks.
+- Price: free. No paid plan, no ads.
+- License: MIT, open source.
+- Browsers: Chrome and Chromium browsers (Arc, Brave, Edge) on desktop. Not Firefox, Safari or mobile.
+- Privacy: bookmarks and tags are stored in the user's browser (IndexedDB). No server, no account, no analytics. It only talks to x.com using the user's logged-in session.
+- X Premium: not required. magpie's tags work on any account; X bookmark folders, if the user has them, are shown too.
+- Limitation: it relies on the X website rather than an official API, so a change on X's side can interrupt syncing until magpie is updated.
+
+## Features
+
+- Sync every bookmark and X bookmark folder with one click.
+- Search by post text, link or @handle; filter by media type (photos, videos, links) and post date.
+- Sort by recently saved, first saved, newest posts, oldest posts or most liked.
+- Tags: unlimited, several per post, applied one at a time or in bulk.
+- Triage mode: go through untagged bookmarks one at a time with the keyboard.
+- Command palette (Cmd+K or Ctrl+K).
+- Browse bookmarks by author.
+- Rediscover: resurfaces older bookmarks.
+- Finds deleted and unavailable posts; removing a bookmark in magpie also removes it on X.
+
+## Links
+
+- [Home](https://getmagpie.io/): overview, comparison with X bookmarks, FAQ
+- [Privacy policy](https://getmagpie.io/privacy.html)
+- [Source code](https://github.com/alvseven/magpie)
+- [Download](https://github.com/alvseven/magpie/releases/latest)

@@ -4,7 +4,7 @@ import type { Bookmark } from '@/lib/types';
 import { CheckIcon, HeartIcon, LinkIcon, VideoIcon } from './icons';
 import { Avatar, TagChip } from './ui';
 
-export const ROW_GRID = 'grid grid-cols-[16px_24px_minmax(0,136px)_minmax(0,1fr)_28px_60px] items-center gap-x-3 px-4';
+export const ROW_GRID = 'grid grid-cols-[16px_24px_minmax(0,136px)_minmax(0,1fr)_28px_60px] select-none items-center gap-x-3 px-4';
 
 interface Props {
   bookmark: Bookmark;
