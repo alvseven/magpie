@@ -32,7 +32,7 @@ To read and remove bookmarks, magpie makes requests to x.com from your browser, 
 AI tagging is off unless you turn it on by adding your own API key for Anthropic or OpenAI. When you run it, magpie sends the following from your browser straight to the provider you chose:
 
 - For each post being tagged: the author's handle, the post text, the text of a quoted post, and the domains of its links.
-- The names of your tags.
+- The names of your tags, with short excerpts of a few posts you tagged yourself, as examples of what each tag means.
 
 Images and videos are not sent. Nothing passes through the developer, and the provider handles what it receives under its own terms and privacy policy. Your API key is stored in your browser's local storage, without encryption, and is sent only to that provider. Anyone with access to your computer could read it, so use a key made only for magpie that you can revoke. Removing the key in magpie turns the feature off.
 

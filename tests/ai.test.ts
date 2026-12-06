@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { pickModel, readAnswer, systemPrompt, toBatches, toPrompt } from '../src/lib/ai';
+import { pickExamples, pickModel, readAnswer, systemPrompt, toBatches, toPrompt } from '../src/lib/ai';
 import type { Bookmark } from '../src/lib/types';
 
 const post = (id: string, text: string, extra: Partial<Bookmark> = {}): Bookmark => ({
@@ -52,6 +52,19 @@ describe('ai tagging', () => {
     expect(prompt).toContain('@pg: Vacuum explained');
     expect(prompt).toContain('example.com');
     expect(prompt).not.toContain('https://example.com/a');
+  });
+
+  test('shows the model posts the person tagged themselves, not ones the AI tagged', () => {
+    const library = [
+      post('a', 'You are a senior editor.\nRewrite this.', { tags: ['prompt'], order: 2 }),
+      post('b', 'x'.repeat(300), { tags: ['prompt'], order: 1 }),
+      post('c', 'Tagged by the AI', { tags: ['prompt'], aiTags: ['prompt'], order: 3 }),
+      post('d', 'Other tag', { tags: ['misc'] }),
+    ];
+    const examples = pickExamples(library, ['prompt']);
+    expect([...examples.keys()]).toEqual(['prompt']);
+    expect(examples.get('prompt')).toEqual(['You are a senior editor. Rewrite this.', `${'x'.repeat(240)}…`]);
+    expect(toPrompt(posts, ['prompt'], examples)).toContain('- prompt\n  filed here: "You are a senior editor. Rewrite this."');
   });
 
   test('splits posts into batches by count and by length', () => {

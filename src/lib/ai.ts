@@ -24,6 +24,8 @@ const BATCH_POSTS = 20;
 const BATCH_CHARS = 12_000;
 const MAX_TAGS = 3;
 const MAX_TAG_LENGTH = 32;
+const EXAMPLES_PER_TAG = 3;
+const EXAMPLE_CHARS = 240;
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const HAS_FALLBACK = /^claude-(opus-5|sonnet-5-5|fable-5-[12])/;
 const OPENAI_CHAT = /^(gpt-|o\d|chatgpt-)/;
@@ -52,6 +54,7 @@ export function systemPrompt(allowNew: boolean) {
   return [
     "You sort a person's saved X (Twitter) posts into their own tags, so they can find the posts again later.",
     'For every post, pick the tags from their list that clearly describe what the post is about. Most posts get one tag. Use two only when both clearly apply.',
+    'Some tags come with excerpts of posts the person filed under them. Use those to learn what the tag means to this person, which can be narrower or broader than the word itself, and tag posts of the same kind.',
     allowNew
       ? 'If no listed tag fits and the post has a clear topic, you may add one new tag: a short, general topic in lowercase, one or two words, that other posts could share. Prefer the listed tags, and reuse a new tag you already added instead of making a similar one. If the post has no clear topic, return an empty list for it.'
       : 'Only use tags from the list, written exactly as listed. If none clearly fits, return an empty list for that post. A post left untagged is better than a wrong tag, because the person relies on these tags when searching.',
@@ -60,7 +63,25 @@ export function systemPrompt(allowNew: boolean) {
   ].join('\n\n');
 }
 
-export function toPrompt(posts: Bookmark[], tags: string[]) {
+export type Examples = Map<string, string[]>;
+
+export function pickExamples(bookmarks: Bookmark[], tags: string[]): Examples {
+  const examples: Examples = new Map();
+  for (const b of [...bookmarks].sort((x, y) => y.order - x.order)) {
+    if (b.status !== 'ok' || !b.text) continue;
+    for (const tag of b.tags) {
+      if (!tags.includes(tag) || b.aiTags?.includes(tag)) continue;
+      const list = examples.get(tag) ?? [];
+      if (list.length >= EXAMPLES_PER_TAG) continue;
+      const line = b.text.replace(/\s+/g, ' ');
+      list.push(line.length > EXAMPLE_CHARS ? `${line.slice(0, EXAMPLE_CHARS)}…` : line);
+      examples.set(tag, list);
+    }
+  }
+  return examples;
+}
+
+export function toPrompt(posts: Bookmark[], tags: string[], examples: Examples = new Map()) {
   const items = posts.map((b, i) => ({
     n: i + 1,
     author: b.authorHandle,
@@ -68,7 +89,9 @@ export function toPrompt(posts: Bookmark[], tags: string[]) {
     ...(b.quoted ? { quoting: `@${b.quoted.handle}: ${b.quoted.text}` } : {}),
     ...(b.links.length ? { links: [...new Set(b.links.map((l) => l.domain))] } : {}),
   }));
-  const list = tags.length ? tags.map((t) => `- ${t}`).join('\n') : '(none yet)';
+  const list = tags.length
+    ? tags.map((t) => [`- ${t}`, ...(examples.get(t) ?? []).map((e) => `  filed here: ${JSON.stringify(e)}`)].join('\n')).join('\n')
+    : '(none yet)';
   return `Tags:\n${list}\n\nPosts:\n${JSON.stringify(items, null, 1)}`;
 }
 
@@ -172,15 +195,15 @@ async function askOpenAi(settings: AiSettings, system: string, content: string, 
   return (choice?.message?.content as string | undefined) ?? null;
 }
 
-export async function tagBatch(settings: AiSettings, posts: Bookmark[], tags: string[], signal: AbortSignal): Promise<Map<string, string[]>> {
+export async function tagBatch(settings: AiSettings, posts: Bookmark[], tags: string[], examples: Examples, signal: AbortSignal): Promise<Map<string, string[]>> {
   const ask = settings.provider === 'anthropic' ? askClaude : askOpenAi;
-  const raw = await ask(settings, systemPrompt(settings.allowNew), toPrompt(posts, tags), signal);
+  const raw = await ask(settings, systemPrompt(settings.allowNew), toPrompt(posts, tags, examples), signal);
   if (raw !== null) return readAnswer(raw, posts, tags, settings.allowNew);
   if (posts.length === 1) return new Map();
   const half = Math.ceil(posts.length / 2);
-  const first = await tagBatch(settings, posts.slice(0, half), tags, signal);
+  const first = await tagBatch(settings, posts.slice(0, half), tags, examples, signal);
   const grown = [...new Set([...tags, ...[...first.values()].flat()])];
-  const second = await tagBatch(settings, posts.slice(half), grown, signal);
+  const second = await tagBatch(settings, posts.slice(half), grown, examples, signal);
   return new Map([...first, ...second]);
 }
 

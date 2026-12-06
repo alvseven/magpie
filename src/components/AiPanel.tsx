@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AiError, PROVIDERS, explain, listModels, pickModel, tagBatch, toBatches, type AiModel, type AiSettings, type Provider } from '@/lib/ai';
+import { AiError, PROVIDERS, explain, listModels, pickExamples, pickModel, tagBatch, toBatches, type AiModel, type AiSettings, type Provider } from '@/lib/ai';
 import { addTag, applyAiTags, db, setMeta, undoAiRun, type AiRun } from '@/lib/db';
 import type { Bookmark, Tag } from '@/lib/types';
 import { CloseIcon, SparkleIcon } from './icons';
@@ -90,10 +90,11 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
     const queue = toBatches(inbox);
     const state = { done: 0, total: inbox.length, tagged: 0 };
     let names = tags.map((t) => t.name);
+    const examples = pickExamples(bookmarks, names);
     setProgress({ state: 'running', ...state });
     const worker = async () => {
       for (let batch = queue.shift(); batch; batch = queue.shift()) {
-        const picks = await tagBatch(settings, batch, names, controller.signal);
+        const picks = await tagBatch(settings, batch, names, examples, controller.signal);
         if (controller.signal.aborted) return;
         state.tagged += await applyAiTags(picks, startedAt);
         names = [...new Set([...names, ...[...picks.values()].flat()])];
@@ -146,7 +147,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
             }}
           >
             <p className="leading-5 text-muted">
-              Optional, and off until you add a key. When you run it, magpie sends the text of your untagged posts (author, text, quoted post and link domains) and your tag names to the AI provider you choose, using your own API key. Text only for now: images are not sent.
+              Optional, and off until you add a key. When you run it, magpie sends the text of your untagged posts (author, text, quoted post and link domains) and your tag names, with a few posts you already tagged as examples, to the AI provider you choose, using your own API key. Text only for now: images are not sent.
             </p>
             <p className="leading-5 text-muted">
               Your key is saved in this browser only, without encryption, so anyone who can use this computer could read it. Use a key made just for magpie, so you can revoke it at any time.
@@ -178,7 +179,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
           <div className="space-y-4 p-4">
             <div>
               <p className="font-medium">Your tags</p>
-              <p className="mb-2 leading-5 text-muted">The AI sorts your posts into these. Add the ones you want, then run it.</p>
+              <p className="mb-2 leading-5 text-muted">The AI sorts your posts into these. Add the ones you want, then run it. Tagging a few posts yourself first shows it what each tag means.</p>
               {tags.length > 0 && (
                 <div className="mb-2 flex max-h-24 flex-wrap gap-1 overflow-y-auto">
                   {tags.map((t) => <TagChip key={t.name} name={t.name} />)}

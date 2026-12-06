@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { tagBatch, type AiSettings } from '@/lib/ai';
+import { pickExamples, tagBatch, type AiSettings } from '@/lib/ai';
 import { addTag, removeTag } from '@/lib/db';
 import type { Bookmark, Tag } from '@/lib/types';
 import { PostBody } from './Preview';
@@ -80,11 +80,12 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
       .filter((b): b is Bookmark => Boolean(b));
     if (!posts.length) return;
     for (const post of posts) asked.current.add(post.id);
-    tagBatch(ai, posts, tags.map((t) => t.name), abort.current.signal).then(
+    const names = tags.map((t) => t.name);
+    tagBatch(ai, posts, names, pickExamples(bookmarks, names), abort.current.signal).then(
       (picks) => setSuggested((known) => new Map([...known, ...posts.map((p) => [p.id, picks.get(p.id) ?? []] as const)])),
       () => setAiFailed(true),
     );
-  }, [index, ai, aiFailed, queue, byId, tags]);
+  }, [index, ai, aiFailed, queue, byId, tags, bookmarks]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
