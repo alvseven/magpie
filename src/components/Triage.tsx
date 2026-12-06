@@ -58,7 +58,9 @@ export function Triage({ bookmarks, tags, tagCounts, onExit }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const h = handlers.current;
-      if ((event.target as HTMLElement).tagName === 'INPUT' || event.metaKey || event.ctrlKey) return;
+      const tagName = (event.target as HTMLElement).tagName;
+      if (tagName === 'INPUT' || event.metaKey || event.ctrlKey) return;
+      if (tagName === 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) return;
       const quickTag = /^[1-9]$/.test(event.key) ? h.quick[Number(event.key) - 1] : undefined;
       if (quickTag) h.toggleTag(quickTag.name);
       else if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') h.next();

@@ -8,7 +8,7 @@
 - Price: free. No paid plan, no ads.
 - License: MIT, open source.
 - Browsers: Chrome and Chromium browsers (Arc, Brave, Edge) on desktop. Not Firefox, Safari or mobile.
-- Privacy: bookmarks and tags are stored in the user's browser (IndexedDB). No server, no account, no analytics. It only talks to x.com using the user's logged-in session.
+- Privacy: bookmarks and tags are stored in the user's browser (IndexedDB). No server, no account, no analytics. It only talks to X, using the user's logged-in session.
 - X Premium: not required. magpie's tags work on any account; X bookmark folders, if the user has them, are shown too.
 - Limitation: it relies on the X website rather than an official API, so a change on X's side can interrupt syncing until magpie is updated.
 

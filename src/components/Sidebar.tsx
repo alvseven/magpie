@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { deleteTag } from '@/lib/db';
 import type { View } from '@/lib/filter';
-import { formatAgo, tagHue } from '@/lib/format';
+import { MOD_K, formatAgo, tagHue } from '@/lib/format';
 import type { Folder, SyncState, Tag } from '@/lib/types';
 import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SyncIcon } from './icons';
 import { Avatar } from './ui';
@@ -105,7 +105,7 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
         <button onClick={onPalette} className="flex h-7 w-full items-center gap-2 rounded-md border border-shell-line px-2 text-shell-muted hover:bg-shell-hover hover:text-shell-ink">
           <SearchIcon width={13} height={13} />
           <span className="flex-1 text-left">Search</span>
-          <span className="kbd">⌘K</span>
+          <span className="kbd">{MOD_K}</span>
         </button>
       </div>
 
