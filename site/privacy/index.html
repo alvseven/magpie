@@ -54,7 +54,7 @@
     <main id="main" class="wrap prose">
       <h1>Privacy policy</h1>
       <p class="updated">Last updated: December 6, 2026</p>
-      <p>magpie is a browser extension that organizes your X bookmarks. It is built so that your data never leaves your browser.</p>
+      <p>magpie is a browser extension that organizes your X bookmarks. It is built so that your data stays in your browser. The one exception is the optional AI tagging described below, which you have to turn on yourself.</p>
 
       <h2>What magpie stores</h2>
       <p>magpie stores the following in your browser's local storage (IndexedDB):</p>
@@ -63,11 +63,13 @@
         <li>The names of your X bookmark folders and which bookmarks are in them.</li>
         <li>The tags you create in magpie.</li>
         <li>The time and status of your last sync.</li>
+        <li>If you turn on AI tagging: your API key, the provider and model you chose, and which tags were applied by AI.</li>
       </ul>
 
       <h2>What magpie does not do</h2>
       <ul>
-        <li>It does not send your bookmarks, tags or any other data to the developer or to any third party.</li>
+        <li>It does not send your bookmarks, tags or any other data to the developer.</li>
+        <li>It does not send them to any third party, unless you turn on AI tagging.</li>
         <li>It has no account system, no analytics, no advertising and no tracking.</li>
         <li>It never sees your X password and does not read your direct messages.</li>
         <li>It does not store your session cookies or send them anywhere other than x.com.</li>
@@ -76,6 +78,14 @@
 
       <h2>How magpie talks to X</h2>
       <p>To read and remove bookmarks, magpie makes requests to x.com from your browser, using the session you are already logged in with. These are the same kind of requests the X website makes. Images and videos shown in magpie are loaded directly from X's servers.</p>
+
+      <h2>Optional AI tagging</h2>
+      <p>AI tagging is off unless you turn it on by adding your own API key for Anthropic or OpenAI. When you run it, magpie sends the following from your browser straight to the provider you chose:</p>
+      <ul>
+        <li>For each post being tagged: the author's handle, the post text, the text of a quoted post, and the domains of its links.</li>
+        <li>The names of your tags.</li>
+      </ul>
+      <p>Images and videos are not sent. Nothing passes through the developer, and the provider handles what it receives under its own terms and privacy policy. Your API key is stored in your browser's local storage and is sent only to that provider. Removing the key in magpie turns the feature off.</p>
 
       <h2>This website</h2>
       <p>getmagpie.io is a static site. It sets no cookies and runs no analytics. The company that hosts it may keep standard server logs.</p>

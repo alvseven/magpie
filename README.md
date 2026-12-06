@@ -21,6 +21,7 @@ Bookmarking on X takes one tap, so the pile grows and nothing in it is ever seen
 - **Jump** anywhere with the command palette (`Cmd+K` or `Ctrl+K`).
 - **Browse by person** to see everything you saved from one account.
 - **Copy** a post, or a whole selection, as clean text to paste into a note or an AI assistant.
+- **Auto-tag with AI** (optional): add your own Anthropic or OpenAI key and magpie sorts the untagged inbox into your tags, or suggests tags while you triage. AI tags are marked so you can review, keep or undo them.
 - **Rediscover** older bookmarks you have probably forgotten.
 - **Clean up** posts that were deleted or belong to suspended accounts, and remove bookmarks on X from inside magpie.
 
@@ -53,12 +54,13 @@ It works in Chrome and Chromium browsers such as Arc, Brave and Edge.
 | `Shift`-click, `Cmd`-click | Select a range, add single rows |
 | `Esc` | Close the preview or clear the selection |
 
-In triage: `1`–`9` apply your most used tags, `N` adds a new one, `←` `→` move, `Backspace` marks a bookmark for removal.
+In triage: `1`–`9` apply your most used tags, `N` adds a new one, `A` accepts the AI suggestion, `←` `→` move, `Backspace` marks a bookmark for removal.
 
 ## Privacy
 
 - Bookmarks, tags and settings are stored in your browser's IndexedDB.
 - magpie only talks to X, using the session you are already logged in with.
+- AI tagging is off by default. If you add a key, the text of the posts being tagged and your tag names go from your browser straight to the provider you chose. The key stays in your browser.
 - There is no account, no analytics and no backend.
 
 The full policy is in [PRIVACY.md](PRIVACY.md).
@@ -73,7 +75,7 @@ magpie has no access to an official bookmarks API. A content script on `x.com` r
 | `src/entrypoints/bridge.content.ts` | Relays messages between the page and the extension |
 | `src/entrypoints/background.ts` | Stores bookmarks, drives the sync tab |
 | `src/entrypoints/dashboard` | The dashboard UI |
-| `src/lib` | Response parser, database and filter logic |
+| `src/lib` | Response parser, database, filter logic and the optional AI tagging client |
 
 Because it relies on X's internal web API, a change on X's side can break syncing until magpie is updated.
 

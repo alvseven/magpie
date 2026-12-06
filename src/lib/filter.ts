@@ -3,6 +3,7 @@ import type { Bookmark, MediaKind } from './types';
 export type View =
   | { type: 'all' }
   | { type: 'untagged' }
+  | { type: 'ai' }
   | { type: 'unavailable' }
   | { type: 'folder'; id: string }
   | { type: 'tag'; id: string }
@@ -38,6 +39,7 @@ function inView(b: Bookmark, view: View) {
   if (b.status !== 'ok') return false;
   if (view.type === 'author') return b.authorHandle.toLowerCase() === view.id.toLowerCase();
   if (view.type === 'untagged') return b.tags.length === 0;
+  if (view.type === 'ai') return Boolean(b.aiTags?.length);
   if (view.type === 'folder') return b.folderIds.includes(view.id);
   if (view.type === 'tag') return b.tags.includes(view.id);
   return true;

@@ -43,6 +43,7 @@ export interface Bookmark extends Omit<ParsedBookmark, 'unavailable'> {
   status: BookmarkStatus;
   order: number;
   tags: string[];
+  aiTags?: string[];
   folderIds: string[];
   firstSeenAt: number;
   lastSeenAt: number;

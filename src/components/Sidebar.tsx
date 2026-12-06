@@ -3,7 +3,7 @@ import { deleteTag } from '@/lib/db';
 import type { View } from '@/lib/filter';
 import { MOD_K, formatAgo, tagHue } from '@/lib/format';
 import type { Folder, SyncState, Tag } from '@/lib/types';
-import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SyncIcon } from './icons';
+import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SparkleIcon, SyncIcon } from './icons';
 import { Avatar } from './ui';
 
 export interface Author {
@@ -16,6 +16,7 @@ export interface Author {
 export interface Counts {
   all: number;
   untagged: number;
+  ai: number;
   unavailable: number;
   folders: Map<string, number>;
   tags: Map<string, number>;
@@ -32,6 +33,7 @@ interface Props {
   onSync: () => void;
   onPalette: () => void;
   onTriage: () => void;
+  onAi: () => void;
 }
 
 interface ItemProps {
@@ -78,7 +80,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function Sidebar({ view, onView, counts, folders, tags, authors, sync, onSync, onPalette, onTriage }: Props) {
+export function Sidebar({ view, onView, counts, folders, tags, authors, sync, onSync, onPalette, onTriage, onAi }: Props) {
   const [allPeople, setAllPeople] = useState(false);
   const running = sync.status === 'running';
   const status = running
@@ -113,6 +115,7 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
         <div className="space-y-px">
           <Item active={view.type === 'all'} icon={<BookmarkIcon />} label="All bookmarks" count={counts.all} onClick={() => onView({ type: 'all' })} />
           <Item active={view.type === 'untagged'} icon={<InboxIcon />} label="Inbox" count={counts.untagged} onClick={() => onView({ type: 'untagged' })} />
+          {counts.ai > 0 && <Item active={view.type === 'ai'} icon={<SparkleIcon />} label="Tagged by AI" count={counts.ai} onClick={() => onView({ type: 'ai' })} />}
           <Item active={view.type === 'unavailable'} icon={<AlertIcon />} label="Unavailable" count={counts.unavailable} onClick={() => onView({ type: 'unavailable' })} />
         </div>
 
@@ -165,6 +168,10 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
       </nav>
 
       <div className="shrink-0 space-y-1 border-t border-shell-line p-2">
+        <button onClick={onAi} className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-shell-ink hover:bg-shell-hover">
+          <span className="grid w-4 place-items-center"><SparkleIcon /></span>
+          <span className="flex-1">Auto-tag with AI</span>
+        </button>
         <button
           onClick={onTriage}
           disabled={!counts.untagged}

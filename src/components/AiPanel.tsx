@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AiError, PROVIDERS, explain, listModels, pickModel, tagBatch, toBatches, type AiModel, type AiSettings, type Provider } from '@/lib/ai';
+import { applyAiTags, db, setMeta, undoAiRun, type AiRun } from '@/lib/db';
+import type { Bookmark, Tag } from '@/lib/types';
+import { CloseIcon, SparkleIcon } from './icons';
+
+interface Props {
+  settings: AiSettings | null;
+  lastRun: AiRun | null;
+  bookmarks: Bookmark[];
+  tags: Tag[];
+  onReview: () => void;
+  onClose: () => void;
+}
+
+interface Progress {
+  state: 'running' | 'done' | 'stopped' | 'error';
+  done: number;
+  total: number;
+  tagged: number;
+  message?: string;
+}
+
+const WORKERS = 3;
+const field = 'h-8 w-full rounded-md border border-line bg-surface px-2 outline-none focus:border-accent';
+const quiet = 'press h-8 rounded-md border border-line px-3 hover:bg-raised disabled:opacity-60';
+const solid = 'press h-8 rounded-md bg-solid px-3 font-medium text-on-solid disabled:opacity-60';
+
+export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose }: Props) {
+  const [editing, setEditing] = useState(!settings);
+  const [provider, setProvider] = useState<Provider>(settings?.provider ?? 'anthropic');
+  const [key, setKey] = useState('');
+  const [models, setModels] = useState<AiModel[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const abort = useRef<AbortController | null>(null);
+
+  const inbox = useMemo(() => bookmarks.filter((b) => b.status === 'ok' && !b.tags.length).sort((a, b) => b.order - a.order), [bookmarks]);
+  const running = progress?.state === 'running';
+  const needsTags = !tags.length && !settings?.allowNew;
+
+  const close = () => {
+    abort.current?.abort();
+    onClose();
+  };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && closeRef.current();
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      abort.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!settings || editing || models.length) return;
+    listModels(settings.provider, settings.apiKey).then(setModels, () => {});
+  }, [settings, editing, models.length]);
+
+  const connect = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const apiKey = key.trim();
+      const found = await listModels(provider, apiKey);
+      if (!found.length) throw new AiError('That key works, but it has no model magpie can use.');
+      const sameProvider = settings?.provider === provider;
+      await setMeta('ai', { provider, apiKey, model: pickModel(found, provider, sameProvider ? settings.model : undefined), allowNew: settings?.allowNew ?? false });
+      setModels(found);
+      setKey('');
+      setEditing(false);
+    } catch (problem) {
+      setError(explain(problem));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const run = async () => {
+    if (!settings) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    const startedAt = Date.now();
+    const queue = toBatches(inbox);
+    const state = { done: 0, total: inbox.length, tagged: 0 };
+    let names = tags.map((t) => t.name);
+    setProgress({ state: 'running', ...state });
+    const worker = async () => {
+      for (let batch = queue.shift(); batch; batch = queue.shift()) {
+        const picks = await tagBatch(settings, batch, names, controller.signal);
+        if (controller.signal.aborted) return;
+        state.tagged += await applyAiTags(picks, startedAt);
+        names = [...new Set([...names, ...[...picks.values()].flat()])];
+        state.done += batch.length;
+        setProgress({ state: 'running', ...state });
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: settings.allowNew ? 1 : WORKERS }, worker));
+      setProgress({ state: controller.signal.aborted ? 'stopped' : 'done', ...state });
+    } catch (problem) {
+      const stopped = controller.signal.aborted;
+      controller.abort();
+      setProgress(stopped ? { state: 'stopped', ...state } : { state: 'error', ...state, message: explain(problem) });
+    }
+  };
+
+  const stop = () => {
+    abort.current?.abort();
+    setProgress((p) => (p ? { ...p, state: 'stopped' } : p));
+  };
+
+  const undo = async () => {
+    await undoAiRun();
+    setProgress(null);
+  };
+
+  const turnOff = async () => {
+    if (!confirm('Remove your API key and turn AI tagging off? Tags already applied are kept.')) return;
+    await db.meta.delete('ai');
+    setModels([]);
+    setEditing(true);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 pt-[12vh]" onMouseDown={close}>
+      <div role="dialog" aria-label="AI tagging" onMouseDown={(e) => e.stopPropagation()} className="w-[480px] max-w-[92vw] overflow-hidden rounded-xl bg-overlay shadow-pop">
+        <header className="flex h-12 items-center gap-2.5 border-b border-line px-4">
+          <SparkleIcon className="text-accent" />
+          <span className="flex-1 font-semibold">AI tagging</span>
+          <button onClick={close} aria-label="Close" className="press grid size-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><CloseIcon /></button>
+        </header>
+
+        {editing || !settings ? (
+          <form
+            className="space-y-4 p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void connect();
+            }}
+          >
+            <p className="leading-5 text-muted">
+              Optional, and off until you add a key. When you run it, magpie sends the text of your untagged posts (author, text, quoted post and link domains) and your tag names to the AI provider you choose, using your own API key. Images are never sent. The key is stored only in this browser.
+            </p>
+            <div>
+              <p className="mb-1.5 font-medium">Provider</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(PROVIDERS) as Provider[]).map((id) => (
+                  <button key={id} type="button" aria-pressed={provider === id} onClick={() => setProvider(id)} className={`press h-8 rounded-md border ${provider === id ? 'border-accent bg-tint font-medium' : 'border-line hover:bg-raised'}`}>
+                    {PROVIDERS[id].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="block">
+              <span className="mb-1.5 flex items-center justify-between font-medium">
+                API key
+                <a href={PROVIDERS[provider].keysUrl} target="_blank" rel="noreferrer" className="font-normal text-accent underline-offset-2 hover:underline">Get a key</a>
+              </span>
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoFocus autoComplete="off" spellCheck={false} placeholder={`Your ${PROVIDERS[provider].name} API key`} className={field} />
+            </label>
+            <p className="min-h-5 text-danger" role="alert">{error}</p>
+            <div className="flex justify-end gap-2">
+              {settings && <button type="button" onClick={() => setEditing(false)} className={quiet}>Cancel</button>}
+              <button type="submit" disabled={busy || !key.trim()} className={solid}>{busy ? 'Checking key…' : 'Connect'}</button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-4 p-4">
+            <div className="flex items-end gap-2">
+              <label className="min-w-0 flex-1">
+                <span className="mb-1.5 block font-medium">{PROVIDERS[settings.provider].name} model</span>
+                <select value={settings.model} disabled={running} onChange={(e) => void setMeta('ai', { ...settings, model: e.target.value })} className={field}>
+                  {(models.length ? models : [{ id: settings.model, name: settings.model }]).map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={() => setEditing(true)} disabled={running} className={quiet}>Change key</button>
+            </div>
+
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" checked={settings.allowNew} disabled={running} onChange={(e) => void setMeta('ai', { ...settings, allowNew: e.target.checked })} className="mt-[3px] accent-(--accent)" />
+              <span className="leading-5">
+                Let the AI create new tags
+                <span className="block text-muted">Off: it only picks from your tags, and leaves a post untagged when none fits.</span>
+              </span>
+            </label>
+
+            <div className="rounded-lg border border-line p-3">
+              {progress ? (
+                <div className="space-y-2.5">
+                  <div className="h-1 overflow-hidden rounded-full bg-raised">
+                    <div className="sheen h-full origin-left transition-transform duration-200 ease-out" style={{ transform: `scaleX(${progress.total ? progress.done / progress.total : 1})` }} />
+                  </div>
+                  <p aria-live="polite">
+                    {running ? `Read ${progress.done} of ${progress.total} posts` : progress.state === 'done' ? `Read all ${progress.total} posts` : `Stopped after ${progress.done} of ${progress.total} posts`}
+                    {`, tagged ${progress.tagged}.`}
+                    {!running && progress.done > progress.tagged && <span className="text-muted"> {progress.done - progress.tagged} had no fitting tag and stay in your inbox.</span>}
+                  </p>
+                  {progress.message && <p className="text-danger" role="alert">{progress.message}</p>}
+                  <div className="flex justify-end gap-2">
+                    {running ? (
+                      <button onClick={stop} className={quiet}>Stop</button>
+                    ) : (
+                      <>
+                        {progress.tagged > 0 && <button onClick={() => void undo()} className={quiet}>Undo this run</button>}
+                        {progress.tagged > 0 && <button onClick={onReview} className={solid}>Review AI tags</button>}
+                        {!progress.tagged && <button onClick={() => setProgress(null)} className={quiet}>Back</button>}
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <p className="leading-5 text-muted">
+                    {!inbox.length
+                      ? 'Your inbox is empty. There is nothing to tag.'
+                      : needsTags
+                        ? 'Create a few tags first, or let the AI create them, so it has something to pick from.'
+                        : 'Tags every untagged post in your inbox. AI tags are marked so you can review or undo them. This uses your own API credit.'}
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    {lastRun && lastRun.items.length > 0 && <button onClick={() => void undo()} className={quiet}>Undo last run</button>}
+                    <button onClick={() => void run()} disabled={!inbox.length || needsTags} className={solid}>
+                      Auto-tag {inbox.length} {inbox.length === 1 ? 'post' : 'posts'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button onClick={() => void turnOff()} disabled={running} className="text-muted underline-offset-2 hover:text-danger hover:underline">Remove key and turn off</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

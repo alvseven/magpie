@@ -1,6 +1,12 @@
 import Dexie, { type Table } from 'dexie';
 import type { Bookmark, Folder, ParsedBookmark, SyncState, Tag } from './types';
 
+export interface AiRun {
+  at: number;
+  items: { id: string; tags: string[] }[];
+  created: string[];
+}
+
 interface Meta {
   key: string;
   value: unknown;
@@ -47,6 +53,7 @@ function merge(existing: Bookmark | undefined, p: ParsedBookmark, now: number, f
     order,
     bookmarkedAt,
     tags: existing?.tags ?? [],
+    ...(existing?.aiTags ? { aiTags: existing.aiTags } : {}),
     folderIds: [...folderIds],
     firstSeenAt: existing?.firstSeenAt ?? now,
     lastSeenAt: now,
@@ -99,17 +106,64 @@ export async function addTag(ids: string[], name: string) {
   });
 }
 
+function dropTags(b: Bookmark, names: string[]) {
+  b.tags = b.tags.filter((t) => !names.includes(t));
+  const ai = b.aiTags?.filter((t) => !names.includes(t));
+  if (ai?.length) b.aiTags = ai;
+  else delete b.aiTags;
+}
+
 export function removeTag(ids: string[], name: string) {
-  return db.bookmarks.where('id').anyOf(ids).modify((b) => {
-    b.tags = b.tags.filter((t) => t !== name);
-  });
+  return db.bookmarks.where('id').anyOf(ids).modify((b) => dropTags(b, [name]));
 }
 
 export async function deleteTag(name: string) {
   await db.transaction('rw', db.bookmarks, db.tags, async () => {
-    await db.bookmarks.where('tags').equals(name).modify((b) => {
-      b.tags = b.tags.filter((t) => t !== name);
-    });
+    await db.bookmarks.where('tags').equals(name).modify((b) => dropTags(b, [name]));
     await db.tags.delete(name);
+  });
+}
+
+export function applyAiTags(picks: Map<string, string[]>, runAt: number) {
+  return db.transaction('rw', db.bookmarks, db.tags, db.meta, async () => {
+    const saved = await getMeta<AiRun>('ai-run');
+    const run = saved?.at === runAt ? saved : { at: runAt, items: [], created: [] };
+    const names = new Set(await db.tags.toCollection().primaryKeys());
+    let count = 0;
+    for (const b of await db.bookmarks.bulkGet([...picks.keys()])) {
+      if (!b || b.status !== 'ok' || b.tags.length) continue;
+      const tags = picks.get(b.id)!;
+      for (const name of tags) {
+        if (names.has(name)) continue;
+        names.add(name);
+        run.created.push(name);
+        await db.tags.put({ name, createdAt: Date.now() });
+      }
+      await db.bookmarks.update(b.id, { tags, aiTags: tags });
+      run.items.push({ id: b.id, tags });
+      count++;
+    }
+    if (count) await setMeta('ai-run', run);
+    return count;
+  });
+}
+
+export function undoAiRun() {
+  return db.transaction('rw', db.bookmarks, db.tags, db.meta, async () => {
+    const run = await getMeta<AiRun>('ai-run');
+    if (!run) return;
+    for (const item of run.items) {
+      await db.bookmarks.where('id').equals(item.id).modify((b) => dropTags(b, item.tags.filter((t) => b.aiTags?.includes(t))));
+    }
+    for (const name of run.created) {
+      if (!(await db.bookmarks.where('tags').equals(name).count())) await db.tags.delete(name);
+    }
+    await db.meta.delete('ai-run');
+  });
+}
+
+export function keepAiTags(ids: string[]) {
+  return db.bookmarks.where('id').anyOf(ids).modify((b) => {
+    delete b.aiTags;
   });
 }
