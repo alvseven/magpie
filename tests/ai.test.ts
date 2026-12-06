@@ -81,6 +81,7 @@ describe('ai tagging', () => {
     const models = [{ id: 'claude-haiku-5-5', name: 'Haiku' }, { id: 'claude-opus-5-5', name: 'Opus' }];
     expect(pickModel(models, 'anthropic', 'claude-haiku-5-5')).toBe('claude-haiku-5-5');
     expect(pickModel(models, 'anthropic', 'gone')).toBe('claude-opus-5-5');
+    expect(pickModel([{ id: 'gpt-9', name: 'gpt-9' }, { id: 'gpt-9-mini', name: 'gpt-9-mini' }], 'openai')).toBe('gpt-9-mini');
     expect(pickModel([{ id: 'x', name: 'x' }], 'openai')).toBe('x');
   });
 });

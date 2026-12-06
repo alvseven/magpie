@@ -82,8 +82,9 @@ export function App() {
     [aiRun, byId],
   );
   const undoRun = useCallback(async (count: number) => {
-    if (!confirm(`Remove the AI tags from ${count === 1 ? 'the 1 post' : `the ${count} posts`} you haven't kept yet? Tags you kept stay.`)) return;
+    if (!confirm(`Remove the AI tags from ${count === 1 ? 'the 1 post' : `the ${count} posts`} you haven't kept yet? Tags you kept stay.`)) return false;
     await undoAiRun();
+    return true;
   }, []);
 
   const update = useCallback((patch: Partial<Filters>) => {

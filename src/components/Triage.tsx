@@ -98,8 +98,8 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
       else if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') h.next();
       else if (event.key === 'ArrowLeft') h.back();
       else if (event.key === 'Backspace' || event.key === 'Delete') h.toggleMark();
-      else if (event.key === 'n' || event.key === 't') editorRef.current?.focus();
-      else if (event.key === 'a') h.acceptSuggestion();
+      else if (/^[nt]$/i.test(event.key)) editorRef.current?.focus();
+      else if (event.key.toLowerCase() === 'a') h.acceptSuggestion();
       else if (event.key === 'Escape') h.exit();
       else return;
       event.preventDefault();

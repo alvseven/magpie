@@ -15,9 +15,9 @@ export interface AiModel {
   name: string;
 }
 
-export const PROVIDERS: Record<Provider, { name: string; keysUrl: string; preferred: string[] }> = {
-  anthropic: { name: 'Anthropic', keysUrl: 'https://platform.claude.com/settings/keys', preferred: ['claude-opus-5-5'] },
-  openai: { name: 'OpenAI', keysUrl: 'https://platform.openai.com/api-keys', preferred: ['gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'] },
+export const PROVIDERS: Record<Provider, { name: string; keysUrl: string; preferred: (id: string) => boolean }> = {
+  anthropic: { name: 'Anthropic', keysUrl: 'https://platform.claude.com/settings/keys', preferred: (id) => id === 'claude-opus-5-5' },
+  openai: { name: 'OpenAI', keysUrl: 'https://platform.openai.com/api-keys', preferred: (id) => id.includes('mini') },
 };
 
 const BATCH_POSTS = 20;
@@ -227,7 +227,8 @@ export async function listModels(provider: Provider, apiKey: string): Promise<Ai
 
 export function pickModel(models: AiModel[], provider: Provider, current?: string) {
   const ids = models.map((m) => m.id);
-  return [current, ...PROVIDERS[provider].preferred].find((id) => id && ids.includes(id)) ?? ids[0] ?? '';
+  if (current && ids.includes(current)) return current;
+  return ids.find(PROVIDERS[provider].preferred) ?? ids[0] ?? '';
 }
 
 export function explain(error: unknown) {

@@ -8,7 +8,7 @@ import { TagChip } from './ui';
 interface Props {
   settings: AiSettings | null;
   undoable: number;
-  onUndo: () => Promise<void>;
+  onUndo: () => Promise<boolean>;
   bookmarks: Bookmark[];
   tags: Tag[];
   onReview: () => void;
@@ -62,7 +62,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
   useEffect(() => {
     if (!settings || editing || models.length) return;
     listModels(settings.provider, settings.apiKey).then(setModels, () => {});
-  }, [settings, editing, models.length]);
+  }, [settings?.provider, settings?.apiKey, editing, models.length]);
 
   const connect = async () => {
     setBusy(true);
@@ -93,18 +93,21 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
     let names = tags.map((t) => t.name);
     const examples = pickExamples(bookmarks, names);
     setProgress({ state: 'running', ...state });
+    const step = async (batch: Bookmark[]) => {
+      const picks = await tagBatch(settings, batch, names, examples, controller.signal);
+      if (controller.signal.aborted) return;
+      state.tagged += await applyAiTags(picks, startedAt);
+      names = [...new Set([...names, ...[...picks.values()].flat()])];
+      state.done += batch.length;
+      setProgress({ state: 'running', ...state });
+    };
     const worker = async () => {
-      for (let batch = queue.shift(); batch; batch = queue.shift()) {
-        const picks = await tagBatch(settings, batch, names, examples, controller.signal);
-        if (controller.signal.aborted) return;
-        state.tagged += await applyAiTags(picks, startedAt);
-        names = [...new Set([...names, ...[...picks.values()].flat()])];
-        state.done += batch.length;
-        setProgress({ state: 'running', ...state });
-      }
+      for (let batch = queue.shift(); batch && !controller.signal.aborted; batch = queue.shift()) await step(batch);
     };
     try {
-      await Promise.all(Array.from({ length: settings.allowNew ? 1 : WORKERS }, worker));
+      const seed = settings.allowNew ? queue.shift() : undefined;
+      if (seed) await step(seed);
+      await Promise.all(Array.from({ length: WORKERS }, worker));
       setProgress({ state: controller.signal.aborted ? 'stopped' : 'done', ...state });
     } catch (problem) {
       const stopped = controller.signal.aborted;
@@ -119,8 +122,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
   };
 
   const undo = async () => {
-    await onUndo();
-    setProgress(null);
+    if (await onUndo()) setProgress(null);
   };
 
   const turnOff = async () => {
