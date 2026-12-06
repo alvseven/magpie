@@ -1,0 +1,215 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+  --shell: #0f1113;
+  --shell-ink: #eef0f2;
+  --shell-muted: #a6adb5;
+  --shell-faint: #7b838b;
+  --shell-hover: rgb(255 255 255 / 0.06);
+  --shell-active: rgb(255 255 255 / 0.12);
+  --shell-line: rgb(255 255 255 / 0.1);
+  --surface: #ffffff;
+  --panel: #f6f6f3;
+  --raised: #f0f0ec;
+  --tint: #e0f2f0;
+  --ink: #14171a;
+  --muted: #59616a;
+  --faint: #6c747c;
+  --line: #e5e5e0;
+  --accent: #0b7a78;
+  --on-accent: #ffffff;
+  --danger: #b5382a;
+  --solid: #14171a;
+  --on-solid: #ffffff;
+  --overlay: #ffffff;
+  --shadow: 0 1px 2px rgb(15 17 19 / 0.08), 0 12px 32px -4px rgb(15 17 19 / 0.18);
+  --sheen: linear-gradient(120deg, #1fc4b2, #3a8cf0 55%, #7b63f0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shell: #0a0b0c;
+    --surface: #141618;
+    --panel: #0f1113;
+    --raised: #1d2023;
+    --tint: #11302f;
+    --ink: #eceef0;
+    --muted: #a4abb3;
+    --faint: #808890;
+    --line: #25292d;
+    --accent: #52d3c7;
+    --on-accent: #06201e;
+    --danger: #f17c6e;
+    --solid: #eceef0;
+    --on-solid: #141618;
+    --overlay: #1b1e21;
+    --shadow: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -4px rgb(0 0 0 / 0.7);
+  }
+}
+
+@theme inline {
+  --color-shell: var(--shell);
+  --color-shell-ink: var(--shell-ink);
+  --color-shell-muted: var(--shell-muted);
+  --color-shell-faint: var(--shell-faint);
+  --color-shell-hover: var(--shell-hover);
+  --color-shell-active: var(--shell-active);
+  --color-shell-line: var(--shell-line);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-tint: var(--tint);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-solid: var(--solid);
+  --color-on-solid: var(--on-solid);
+  --color-overlay: var(--overlay);
+  --shadow-pop: var(--shadow);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: 'Inter Variable', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 20px;
+    font-feature-settings: 'cv11', 'calt';
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--accent);
+  }
+
+  button,
+  select,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--faint) 45%, transparent) transparent;
+  }
+}
+
+.scroll-stable {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.press {
+  transition: transform 120ms var(--ease-out-strong), background-color 120ms ease, color 120ms ease;
+}
+
+.press:active {
+  transform: scale(0.97);
+}
+
+.pop {
+  transition: opacity 130ms var(--ease-out-strong), transform 130ms var(--ease-out-strong);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.fade {
+  transition: opacity 160ms ease;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.stack {
+  display: inline-grid;
+}
+
+.stack > * {
+  grid-area: 1 / 1;
+}
+
+.stack > [data-hidden] {
+  visibility: hidden;
+}
+
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.sheen {
+  background: var(--sheen);
+}
+
+.sheen-ring {
+  box-shadow: 0 0 0 2px var(--surface-here, var(--raised)), 0 0 0 3.5px #3a8cf0;
+}
+
+.skeleton {
+  border-radius: 4px;
+  background: var(--raised);
+}
+
+.spin {
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active {
+    transform: none;
+  }
+
+  .pop {
+    transition: opacity 130ms ease;
+
+    @starting-style {
+      transform: none;
+    }
+  }
+}

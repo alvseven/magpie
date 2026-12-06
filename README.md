@@ -1,3 +1,100 @@
-# magpie
+<p align="center">
+  <img src="assets/icon.svg" width="72" alt="magpie logo" />
+</p>
 
-Browser extension to organize, filter and search X bookmarks.
+<h1 align="center">magpie</h1>
+
+<p align="center"><strong>The bookmarks page X never built.</strong><br />Search, tag and triage hundreds of saved posts without leaving your browser. Local and free.</p>
+
+![The magpie dashboard: a sidebar with tags, folders and people, a list of bookmarks, and a preview of the selected post](docs/screenshot.png)
+
+Bookmarking on X takes one tap, so the pile grows and nothing in it is ever seen again. magpie is a Chrome extension that pulls every bookmark into a fast dashboard where you can find a post in seconds, sort the pile with a few keystrokes and clear out what is dead. It reads your bookmarks from your own logged-in session and keeps them in your browser; nothing is sent to a server.
+
+## Features
+
+- **Sync** every bookmark and your X folders with one click.
+- **Find** posts by text, link or `@handle`, and filter by media type or post date.
+- **Tag** bookmarks one at a time or in bulk. Tags are yours and live alongside X folders.
+- **Triage** the untagged inbox one post at a time with the keyboard.
+- **Jump** anywhere with the command palette (`Cmd+K` or `Ctrl+K`).
+- **Browse by person** to see everything you saved from one account.
+- **Rediscover** older bookmarks you have probably forgotten.
+- **Clean up** posts that were deleted or belong to suspended accounts, and remove bookmarks on X from inside magpie.
+
+## Install
+
+magpie is not on the Chrome Web Store yet, so you load it by hand.
+
+1. Download `magpie-chrome.zip` from the [latest release](https://github.com/alvseven/magpie/releases/latest) and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+4. Click the magpie icon to open the dashboard, then **Sync from X** while logged in to X.
+
+To build it yourself instead, you need [Bun](https://bun.sh):
+
+```sh
+git clone https://github.com/alvseven/magpie.git
+cd magpie
+bun install
+bun run build
+```
+
+Then load the `.output/chrome-mv3` folder. It is a hidden folder; on macOS press `Cmd+Shift+.` in the file picker to show it.
+
+It works in Chrome and Chromium browsers such as Arc, Brave and Edge.
+
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Cmd+K` / `Ctrl+K` | Search everything, jump to a tag, folder or person |
+| `/` | Filter the current list |
+| `↑` `↓` | Move through the list |
+| `T` | Tag the open bookmark or the selection |
+| `Shift`-click, `Cmd`-click | Select a range, add single rows |
+| `Esc` | Close the preview or clear the selection |
+
+In triage: `1`–`9` apply your most used tags, `N` adds a new one, `←` `→` move, `Backspace` marks a bookmark for removal.
+
+## Privacy
+
+- Bookmarks, tags and settings are stored in your browser's IndexedDB.
+- magpie only talks to `x.com`, using the session you are already logged in with.
+- There is no account, no analytics and no backend.
+
+The full policy is in [PRIVACY.md](PRIVACY.md).
+
+## How it works
+
+magpie has no access to an official bookmarks API. A content script on `x.com` reads the responses X's own web client receives, and during a sync repeats the bookmark request page by page from a background tab.
+
+| Path | Role |
+| --- | --- |
+| `src/entrypoints/interceptor.content.ts` | Runs in the page on x.com; reads bookmark responses and performs sync and removal |
+| `src/entrypoints/bridge.content.ts` | Relays messages between the page and the extension |
+| `src/entrypoints/background.ts` | Stores bookmarks, drives the sync tab |
+| `src/entrypoints/dashboard` | The dashboard UI |
+| `src/lib` | Response parser, database and filter logic |
+
+Because it relies on X's internal web API, a change on X's side can break syncing until magpie is updated.
+
+## Development
+
+```sh
+bun run dev        # WXT dev server with hot reload
+bun test           # unit tests
+bun run typecheck
+bun run build      # production build in .output/chrome-mv3
+```
+
+Built with [WXT](https://wxt.dev), React, Tailwind CSS and Dexie.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
+
+magpie is an independent project and is not affiliated with X Corp.
