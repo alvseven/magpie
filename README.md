@@ -4,7 +4,7 @@
 
 <h1 align="center">magpie</h1>
 
-<p align="center"><strong>The bookmarks page X never built.</strong><br />Search, tag and triage hundreds of saved posts without leaving your browser. Local and free.</p>
+<p align="center"><strong>You saved it. Now find it.</strong><br />Search, categorize and clean up your X bookmarks. Free and open source.</p>
 
 <p align="center"><a href="https://getmagpie.io">getmagpie.io</a> · <a href="https://chromewebstore.google.com/detail/magpie/cmpjnlgenjgmbodjohafgnppddpbhcja">Chrome Web Store</a></p>
 

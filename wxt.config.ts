@@ -6,7 +6,7 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
     name: 'magpie',
-    description: 'Organize, filter and search your X bookmarks. Everything stays in your browser.',
+    description: 'You saved it. Now find it. Search, categorize and clean up your X bookmarks. Free and open source.',
     permissions: ['unlimitedStorage'],
     host_permissions: ['https://x.com/*'],
     action: { default_title: 'Open magpie' },
