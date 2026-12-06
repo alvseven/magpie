@@ -77,6 +77,15 @@ export function App() {
     return { counts: c, authors: [...people.values()].sort((a, b) => b.count - a.count || a.handle.localeCompare(b.handle)) };
   }, [all]);
 
+  const undoable = useMemo(
+    () => (aiRun?.items ?? []).filter((item) => item.tags.some((t) => byId.get(item.id)?.aiTags?.includes(t))).length,
+    [aiRun, byId],
+  );
+  const undoRun = useCallback(async (count: number) => {
+    if (!confirm(`Remove the AI tags from ${count === 1 ? 'the 1 post' : `the ${count} posts`} you haven't kept yet? Tags you kept stay.`)) return;
+    await undoAiRun();
+  }, []);
+
   const update = useCallback((patch: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...patch }));
     setVisible(PAGE);
@@ -300,8 +309,17 @@ export function App() {
             <span className="flex-1" />
             {view.type === 'ai' && results.length > 0 && (
               <>
-                {aiRun && <button onClick={() => void undoAiRun()} className="press h-7 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">Undo last run</button>}
-                <button onClick={() => void keepAiTags(results.map((b) => b.id))} className="press h-7 rounded-md border border-line px-2 hover:bg-raised">Keep all</button>
+                {undoable > 0 && <button onClick={() => void undoRun(undoable)} className="press h-7 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">Undo last run</button>}
+                <button
+                  onClick={() => {
+                    if (selected.size) return void keepAiTags([...selected]);
+                    if (results.length > 1 && !confirm(`Mark all ${results.length} posts as reviewed? They keep their tags and leave this list.`)) return;
+                    void keepAiTags(results.map((b) => b.id));
+                  }}
+                  className="press h-7 rounded-md border border-line px-2 hover:bg-raised"
+                >
+                  {selected.size ? `Keep ${selected.size} selected` : `Keep all ${results.length}`}
+                </button>
               </>
             )}
             <button
@@ -427,7 +445,8 @@ export function App() {
       {aiPanel && (
         <AiPanel
           settings={ai}
-          lastRun={aiRun}
+          undoable={undoable}
+          onUndo={() => undoRun(undoable)}
           bookmarks={all}
           tags={tags}
           onReview={() => {

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiError, PROVIDERS, explain, listModels, pickExamples, pickModel, tagBatch, toBatches, type AiModel, type AiSettings, type Provider } from '@/lib/ai';
-import { addTag, applyAiTags, db, setMeta, undoAiRun, type AiRun } from '@/lib/db';
+import { addTag, applyAiTags, db, setMeta } from '@/lib/db';
 import type { Bookmark, Tag } from '@/lib/types';
 import { CloseIcon, SparkleIcon } from './icons';
 import { TagChip } from './ui';
 
 interface Props {
   settings: AiSettings | null;
-  lastRun: AiRun | null;
+  undoable: number;
+  onUndo: () => Promise<void>;
   bookmarks: Bookmark[];
   tags: Tag[];
   onReview: () => void;
@@ -27,7 +28,7 @@ const field = 'h-8 w-full rounded-md border border-line bg-surface px-2 outline-
 const quiet = 'press h-8 rounded-md border border-line px-3 hover:bg-raised disabled:opacity-60';
 const solid = 'press h-8 rounded-md bg-solid px-3 font-medium text-on-solid disabled:opacity-60';
 
-export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose }: Props) {
+export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview, onClose }: Props) {
   const [editing, setEditing] = useState(!settings);
   const [provider, setProvider] = useState<Provider>(settings?.provider ?? 'anthropic');
   const [key, setKey] = useState('');
@@ -118,7 +119,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
   };
 
   const undo = async () => {
-    await undoAiRun();
+    await onUndo();
     setProgress(null);
   };
 
@@ -222,7 +223,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
                       <button onClick={stop} className={quiet}>Stop</button>
                     ) : (
                       <>
-                        {progress.tagged > 0 && <button onClick={() => void undo()} className={quiet}>Undo this run</button>}
+                        {undoable > 0 && <button onClick={() => void undo()} className={quiet}>Undo this run</button>}
                         {progress.tagged > 0 && <button onClick={onReview} className={solid}>Review AI tags</button>}
                         {!progress.tagged && <button onClick={() => setProgress(null)} className={quiet}>Back</button>}
                       </>
@@ -239,7 +240,7 @@ export function AiPanel({ settings, lastRun, bookmarks, tags, onReview, onClose 
                         : 'Tags every untagged post in your inbox. AI tags are marked so you can review or undo them. This uses your own API credit.'}
                   </p>
                   <div className="flex items-center justify-end gap-2">
-                    {lastRun && lastRun.items.length > 0 && <button onClick={() => void undo()} className={quiet}>Undo last run</button>}
+                    {undoable > 0 && <button onClick={() => void undo()} className={quiet}>Undo last run</button>}
                     <button onClick={() => void run()} disabled={!inbox.length || needsTags} className={solid}>
                       Auto-tag {inbox.length} {inbox.length === 1 ? 'post' : 'posts'}
                     </button>
