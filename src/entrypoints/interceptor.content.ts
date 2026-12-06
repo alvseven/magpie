@@ -1,5 +1,6 @@
 import { parseFolders, parseTimeline } from '@/lib/parse';
-import { BRIDGE_SOURCE, PAGE_SOURCE, type BridgeCommand, type PageMessage, type TimelinePage } from '@/lib/types';
+import { BRIDGE_SOURCE, PAGE_SOURCE } from '@/lib/types';
+import type { BridgeCommand, PageMessage, TimelinePage } from '@/lib/types';
 
 interface Template {
   url: string;
@@ -24,7 +25,14 @@ export default defineContentScript({
     let bundlesScanned = false;
 
     const post = (message: PageMessage) => window.postMessage({ source: PAGE_SOURCE, ...message }, location.origin);
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const sleep = (ms: number) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      });
+    const matchOp = (url: string) => {
+      const [, queryId, op] = OPS.exec(url) ?? [];
+      return queryId && op ? { queryId, op } : null;
+    };
     const variablesOf = (url: string) => {
       try {
         return JSON.parse(new URL(url, location.origin).searchParams.get('variables') ?? '{}');
@@ -62,7 +70,7 @@ export default defineContentScript({
     xhr.open = function (this: XMLHttpRequest, ...args: unknown[]) {
       requests.set(this, { url: String(args[1]), headers: {} });
       return (open as (...a: unknown[]) => void).apply(this, args);
-    } as typeof xhr.open;
+    };
 
     xhr.setRequestHeader = function (name, value) {
       const request = requests.get(this);
@@ -73,15 +81,17 @@ export default defineContentScript({
 
     xhr.send = function (body) {
       const request = requests.get(this);
-      const match = request && OPS.exec(request.url);
+      const match = request && matchOp(request.url);
       if (request && match) {
         if (typeof body === 'string') request.body = body;
         this.addEventListener('load', () => {
           if (this.status !== 200) return;
           try {
             const textual = this.responseType === '' || this.responseType === 'text';
-            onResponse(match[2]!, match[1]!, request, textual ? JSON.parse(this.responseText) : this.response);
-          } catch {}
+            onResponse(match.op, match.queryId, request, textual ? JSON.parse(this.responseText) : this.response);
+          } catch {
+            // a response magpie can't read must never break the page's own request
+          }
         });
       }
       return send.call(this, body);
@@ -95,7 +105,7 @@ export default defineContentScript({
           const sent = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization');
           if (sent) authorization = sent;
         }
-        const match = OPS.exec(url);
+        const match = matchOp(url);
         if (match && response.ok) {
           const headers: Record<string, string> = {};
           new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).forEach((v, k) => {
@@ -105,12 +115,14 @@ export default defineContentScript({
           response
             .clone()
             .json()
-            .then((json) => onResponse(match[2]!, match[1]!, { url, headers, body }, json))
+            .then((json) => onResponse(match.op, match.queryId, { url, headers, body }, json))
             .catch(() => {});
         }
-      } catch {}
+      } catch {
+        // reading a response for magpie must never break the page's own request
+      }
       return response;
-    } as typeof window.fetch;
+    };
 
     const csrf = () => /(?:^|; )ct0=([^;]+)/.exec(document.cookie)?.[1] ?? '';
 
@@ -145,7 +157,7 @@ export default defineContentScript({
       for (;;) {
         let page: TimelinePage;
         try {
-          page = parseTimeline(await request(base, { ...vars, cursor, ...(count ? { count } : {}) }));
+          page = parseTimeline(await request(base, count ? { ...vars, cursor, count } : { ...vars, cursor }));
         } catch (error) {
           if (count && !cursor) {
             count = undefined;
@@ -202,8 +214,8 @@ export default defineContentScript({
           await syncBookmarks();
           post({ kind: 'sync-status', phase: 'main-done' });
         } else {
-          await syncFolders(folderIds).catch((error) => {
-            post({ kind: 'sync-status', phase: 'warning', message: `Folders weren't synced: ${(error as Error).message}` });
+          await syncFolders(folderIds).catch((error: unknown) => {
+            post({ kind: 'sync-status', phase: 'warning', message: `Folders weren't synced: ${error instanceof Error ? error.message : String(error)}` });
           });
           post({ kind: 'sync-status', phase: 'done' });
         }
@@ -227,8 +239,11 @@ export default defineContentScript({
         try {
           const source = await (await origFetch(bundle)).text();
           const match = /queryId:"([^"]+)",operationName:"DeleteBookmark"/.exec(source);
-          if (match) queryIds.DeleteBookmark = match[1]!;
-        } catch {}
+          const id = match?.[1];
+          if (id) queryIds.DeleteBookmark = id;
+        } catch {
+          // this bundle couldn't be read; the next one may have it
+        }
       }
     }
 

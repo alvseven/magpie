@@ -15,7 +15,7 @@ function findKey(node: Json, key: string, depth = 0): Json {
 }
 
 function decodeEntities(text: string) {
-  return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  return text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
 }
 
 function domainOf(url: string) {
@@ -70,7 +70,7 @@ function tweetText(result: Json) {
   const article = result.article?.article_results?.result;
   if (article?.title) {
     const preview = article.preview_text ? `${String(article.preview_text).trim()}…` : '';
-    const rest = text.replace(/https?:\/\/(?:x|twitter)\.com\/i\/article\/\d+/g, '').trim();
+    const rest = text.replaceAll(/https?:\/\/(?:x|twitter)\.com\/i\/article\/\d+/g, '').trim();
     return [decodeEntities(rest), article.title, preview].filter(Boolean).join('\n\n');
   }
   return decodeEntities(text).trim();

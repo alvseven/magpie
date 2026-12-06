@@ -4,7 +4,7 @@ import { App } from './App';
 import '@fontsource-variable/inter';
 import './style.css';
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root') ?? document.body).render(
   <StrictMode>
     <App />
   </StrictMode>,

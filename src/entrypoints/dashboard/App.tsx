@@ -1,18 +1,24 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { AiPanel } from '@/components/AiPanel';
-import { Palette, type Command } from '@/components/Palette';
+import { Palette } from '@/components/Palette';
+import type { Command } from '@/components/Palette';
 import { PaneHeader, PostText, Preview } from '@/components/Preview';
 import { Row, SkeletonRow } from '@/components/Row';
-import { Sidebar, type Author, type Counts } from '@/components/Sidebar';
-import { TagEditor, type TagEditorHandle } from '@/components/TagEditor';
+import { Sidebar } from '@/components/Sidebar';
+import type { Author, Counts } from '@/components/Sidebar';
+import { TagEditor } from '@/components/TagEditor';
+import type { TagEditorHandle } from '@/components/TagEditor';
 import { Triage } from '@/components/Triage';
 import { AlertIcon, BoltIcon, BookmarkIcon, CloseIcon, CopyIcon, FolderIcon, InboxIcon, Logo, SearchIcon, SparkleIcon, SyncIcon, TagIcon, TrashIcon } from '@/components/icons';
 import { Avatar, Menu } from '@/components/ui';
 import type { AiSettings } from '@/lib/ai';
-import { db, getMeta, getSync, keepAiTags, setMeta, undoAiRun, type AiRun } from '@/lib/db';
+import { db, getMeta, getSync, keepAiTags, setMeta, undoAiRun } from '@/lib/db';
+import type { AiRun } from '@/lib/db';
 import { MOD, MOD_K, formatForCopy } from '@/lib/format';
-import { applyFilters, pickRediscover, type Filters, type Period, type Sort, type View } from '@/lib/filter';
+import { requestSync, unbookmarkOnX } from '@/lib/messages';
+import { applyFilters, pickRediscover } from '@/lib/filter';
+import type { Filters, Period, Sort, View } from '@/lib/filter';
 import type { Bookmark, MediaKind, SyncState } from '@/lib/types';
 
 interface Rediscover {
@@ -97,6 +103,7 @@ export function App() {
   const goTo = useCallback((view: View) => update({ view, ...DEFAULTS }), [update]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- drops selected rows that a filter or a removal took out of the list
     setSelected((current) => {
       if (!current.size) return current;
       const present = new Set(results.map((b) => b.id));
@@ -111,13 +118,14 @@ export function App() {
     void setMeta('rediscover', { day: today(), ids: pickRediscover(bookmarks, 3) });
   }, [rediscover, bookmarks]);
 
+  const hasMore = results.length > visible;
   useEffect(() => {
     const node = sentinelRef.current;
     if (!node) return;
     const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && setVisible((v) => v + PAGE), { rootMargin: '800px' });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [results.length > visible]);
+  }, [hasMore]);
 
   useEffect(() => {
     if (!notice) return;
@@ -125,8 +133,13 @@ export function App() {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  const resultsRef = useRef(results);
+  useEffect(() => {
+    resultsRef.current = results;
+  }, [results]);
+
   const open = useCallback((id: string, mode: 'open' | 'toggle' | 'range') => {
-    const list = stateRef.current.results;
+    const list = resultsRef.current;
     const from = mode === 'range' && anchor.current ? list.findIndex((b) => b.id === anchor.current) : -1;
     const to = list.findIndex((b) => b.id === id);
     if (mode === 'open') {
@@ -136,7 +149,7 @@ export function App() {
       setSelected((current) => {
         const next = new Set(current);
         if (from >= 0 && to >= 0) {
-          for (let i = Math.min(from, to); i <= Math.max(from, to); i++) next.add(list[i]!.id);
+          for (const b of list.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(b.id);
         } else if (next.has(id)) {
           next.delete(id);
         } else {
@@ -151,7 +164,7 @@ export function App() {
   const remove = useCallback(async (targets: Bookmark[]) => {
     if (!targets.length) return;
     const onX = targets.filter((b) => b.status !== 'gone');
-    const localOnly = targets.filter((b) => b.status === 'gone').map((b) => b.id);
+    const localOnly = targets.flatMap((b) => (b.status === 'gone' ? [b.id] : []));
     if (onX.length) {
       const label = onX.length === 1 ? 'this bookmark' : `${onX.length} bookmarks`;
       if (!confirm(`Remove ${label} from your X bookmarks too? This can't be undone from magpie.`)) return;
@@ -161,7 +174,7 @@ export function App() {
     setActiveId((id) => (id && targets.some((t) => t.id === id) ? null : id));
     if (!onX.length) return;
     setNotice(`Removing ${onX.length === 1 ? 'bookmark' : `${onX.length} bookmarks`} on X…`);
-    const result = await browser.runtime.sendMessage({ type: 'mp:unbookmark', ids: onX.map((b) => b.id) }).catch(() => undefined);
+    const result = await unbookmarkOnX(onX.map((b) => b.id));
     const failed = result?.failed?.length ?? onX.length;
     setNotice(failed ? `Couldn't remove ${failed} on X. Check that you're logged in and try again.` : 'Removed from X.');
   }, []);
@@ -176,54 +189,54 @@ export function App() {
     }
   }, []);
 
-  const startSync = useCallback(() => void browser.runtime.sendMessage({ type: 'mp:start-sync' }), []);
+  const startSync = requestSync;
   const openPost = useCallback((id: string) => {
     setSelected(new Set());
     setActiveId(id);
   }, []);
   const search = useCallback((query: string) => update({ view: { type: 'all' }, ...DEFAULTS, query }), [update]);
 
-  const stateRef = useRef({ results, activeId, selected, palette, triage, aiPanel, byId, copy });
-  stateRef.current = { results, activeId, selected, palette, triage, aiPanel, byId, copy };
+
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const s = { results, activeId, selected, palette, triage, aiPanel, byId, copy };
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (!s.triage && !s.aiPanel) setPalette((v) => !v);
+      return;
+    }
+    if (s.palette || s.triage || s.aiPanel || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((event.target instanceof HTMLElement ? event.target.tagName : ''));
+    if (typing) return;
+    if (event.key === '/') {
+      event.preventDefault();
+      searchRef.current?.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const index = s.results.findIndex((b) => b.id === s.activeId);
+      const next = Math.max(0, Math.min(s.results.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+      const target = s.results[next];
+      if (!target) return;
+      setVisible((v) => (next >= v ? next + PAGE : v));
+      setActiveId(target.id);
+      anchor.current = target.id;
+      requestAnimationFrame(() => listRef.current?.querySelector(`[data-id="${target.id}"]`)?.scrollIntoView({ block: 'nearest' }));
+    } else if (event.key.toLowerCase() === 't' && (s.activeId || s.selected.size)) {
+      event.preventDefault();
+      editorRef.current?.focus();
+    } else if (event.key.toLowerCase() === 'c' && (s.activeId || s.selected.size)) {
+      event.preventDefault();
+      const active = s.activeId ? s.byId.get(s.activeId) : undefined;
+      void s.copy(s.selected.size ? s.results.filter((b) => s.selected.has(b.id)) : active ? [active] : []);
+    } else if (event.key === 'Escape') {
+      if (s.selected.size) setSelected(new Set());
+      else setActiveId(null);
+    }
+  });
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const s = stateRef.current;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        if (!s.triage && !s.aiPanel) setPalette((v) => !v);
-        return;
-      }
-      if (s.palette || s.triage || s.aiPanel || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((event.target as HTMLElement).tagName);
-      if (typing) return;
-      if (event.key === '/') {
-        event.preventDefault();
-        searchRef.current?.focus();
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const index = s.results.findIndex((b) => b.id === s.activeId);
-        const next = Math.max(0, Math.min(s.results.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
-        const target = s.results[next];
-        if (!target) return;
-        setVisible((v) => (next >= v ? next + PAGE : v));
-        setActiveId(target.id);
-        anchor.current = target.id;
-        requestAnimationFrame(() => listRef.current?.querySelector(`[data-id="${target.id}"]`)?.scrollIntoView({ block: 'nearest' }));
-      } else if (event.key.toLowerCase() === 't' && (s.activeId || s.selected.size)) {
-        event.preventDefault();
-        editorRef.current?.focus();
-      } else if (event.key.toLowerCase() === 'c' && (s.activeId || s.selected.size)) {
-        event.preventDefault();
-        const active = s.activeId ? s.byId.get(s.activeId) : undefined;
-        void s.copy(s.selected.size ? s.results.filter((b) => s.selected.has(b.id)) : active ? [active] : []);
-      } else if (event.key === 'Escape') {
-        if (s.selected.size) setSelected(new Set());
-        else setActiveId(null);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const listener = (event: KeyboardEvent) => onKey(event);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
   }, []);
 
   const commands = useMemo<Command[]>(() => {
@@ -267,7 +280,7 @@ export function App() {
           <p className="mt-2 text-[14px] leading-[22px] text-muted">
             magpie opens your bookmarks in a background tab, reads them, and closes it. Everything stays in this browser.
           </p>
-          <button onClick={startSync} disabled={sync.status === 'running'} className="press mt-6 flex h-9 items-center gap-2 rounded-md bg-solid px-3.5 font-medium text-on-solid disabled:opacity-70">
+          <button type="button" onClick={startSync} disabled={sync.status === 'running'} className="press mt-6 flex h-9 items-center gap-2 rounded-md bg-solid px-3.5 font-medium text-on-solid disabled:opacity-70">
             <SyncIcon className={sync.status === 'running' ? 'spin' : ''} />
             <span className="stack">
               <span data-hidden={sync.status === 'running' ? '' : undefined}>Sync from X</span>
@@ -310,8 +323,8 @@ export function App() {
             <span className="flex-1" />
             {view.type === 'ai' && results.length > 0 && (
               <>
-                {undoable > 0 && <button onClick={() => void undoRun(undoable)} className="press h-7 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">Undo last run</button>}
-                <button
+                {undoable > 0 && <button type="button" onClick={() => void undoRun(undoable)} className="press h-7 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">Undo last run</button>}
+                <button type="button"
                   onClick={() => {
                     if (selected.size) return void keepAiTags([...selected]);
                     if (results.length > 1 && !confirm(`Mark all ${results.length} posts as reviewed? They keep their tags and leave this list.`)) return;
@@ -323,7 +336,7 @@ export function App() {
                 </button>
               </>
             )}
-            <button
+            <button type="button"
               onClick={() => setSelected(allSelected ? new Set() : new Set(results.map((b) => b.id)))}
               disabled={!results.length}
               className="stack h-7 items-center rounded-md px-2 text-muted hover:bg-raised hover:text-ink disabled:invisible"
@@ -346,7 +359,7 @@ export function App() {
               />
               <span className="grid w-5 shrink-0 place-items-center">
                 {filters.query ? (
-                  <button onClick={() => update({ query: '' })} aria-label="Clear text filter" className="grid size-5 place-items-center rounded text-muted hover:bg-raised hover:text-ink"><CloseIcon width={12} height={12} /></button>
+                  <button type="button" onClick={() => update({ query: '' })} aria-label="Clear text filter" className="grid size-5 place-items-center rounded text-muted hover:bg-raised hover:text-ink"><CloseIcon width={12} height={12} /></button>
                 ) : (
                   <span className="kbd text-faint">/</span>
                 )}
@@ -368,7 +381,7 @@ export function App() {
             <div className="mx-auto max-w-xs px-6 py-24 text-center">
               <p className="text-muted">{emptyCopy}</p>
               {filtered && (
-                <button onClick={() => update(DEFAULTS)} className="press mt-3 h-7 rounded-md border border-line px-2.5 hover:bg-raised">Clear filters</button>
+                <button type="button" onClick={() => update(DEFAULTS)} className="press mt-3 h-7 rounded-md border border-line px-2.5 hover:bg-raised">Clear filters</button>
               )}
             </div>
           )}
@@ -380,7 +393,7 @@ export function App() {
           <div className="flex h-full flex-col">
             <PaneHeader>
               <span className="flex-1 font-semibold">{selected.size} selected</span>
-              <button onClick={() => setSelected(new Set())} className="press flex h-7 items-center gap-2 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">
+              <button type="button" onClick={() => setSelected(new Set())} className="press flex h-7 items-center gap-2 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">
                 Clear <span className="kbd text-faint">esc</span>
               </button>
             </PaneHeader>
@@ -389,17 +402,17 @@ export function App() {
                 <p className="mb-1.5 flex items-center justify-between font-medium">Tags for all selected <span className="kbd text-faint">T</span></p>
                 <TagEditor ref={editorRef} targets={selectedBookmarks} tags={tags} />
               </div>
-              <button onClick={() => void copy(selectedBookmarks)} className="press flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line hover:bg-raised">
+              <button type="button" onClick={() => void copy(selectedBookmarks)} className="press flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line hover:bg-raised">
                 <CopyIcon /> Copy {selected.size === 1 ? 'post' : `${selected.size} posts`}
               </button>
-              <button onClick={() => void remove(selectedBookmarks)} className="press flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line text-danger hover:bg-raised">
+              <button type="button" onClick={() => void remove(selectedBookmarks)} className="press flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line text-danger hover:bg-raised">
                 <TrashIcon /> Remove from X
               </button>
               <p className="text-[12px] leading-[18px] text-faint">Shift-click a row to select a range. {MOD}-click adds single rows.</p>
             </div>
           </div>
         ) : active ? (
-          <Preview key={active.id} bookmark={active} tags={tags} folders={folders} editorRef={editorRef} onAuthor={(handle) => goTo({ type: 'author', id: handle })} onCopy={copy} onRemove={remove} onClose={() => setActiveId(null)} />
+          <Preview key={active.id} bookmark={active} tags={tags} folders={folders} editorRef={editorRef} onAuthor={(handle) => goTo({ type: 'author', id: handle })} onCopy={(targets) => void copy(targets)} onRemove={(targets) => void remove(targets)} onClose={() => setActiveId(null)} />
         ) : (
           <div className="flex h-full flex-col">
             <PaneHeader>
@@ -407,11 +420,11 @@ export function App() {
                 <p className="font-semibold">Rediscover</p>
                 <p className="truncate text-muted">Saved a while back</p>
               </div>
-              <button onClick={() => setMeta('rediscover', { day: today(), ids: pickRediscover(all, 3) })} disabled={loading} className="press h-7 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">Shuffle</button>
+              <button type="button" onClick={() => void setMeta('rediscover', { day: today(), ids: pickRediscover(all, 3) })} disabled={loading} className="press h-7 rounded-md px-2 text-muted hover:bg-raised hover:text-ink">Shuffle</button>
             </PaneHeader>
             <div className="scroll-stable min-h-0 flex-1 py-1 pl-1">
               {picks.map((b) => (
-                <button key={b.id} onClick={() => openPost(b.id)} className="block w-full rounded-md px-3 py-3 text-left hover:bg-raised">
+                <button type="button" key={b.id} onClick={() => openPost(b.id)} className="block w-full rounded-md px-3 py-3 text-left hover:bg-raised">
                   <span className="mb-1 flex items-center gap-2">
                     <Avatar src={b.authorAvatar} size={18} />
                     <span className="truncate font-medium">{b.authorName}</span>

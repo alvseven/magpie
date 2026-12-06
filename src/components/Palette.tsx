@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { applyFilters } from '@/lib/filter';
 import type { Bookmark } from '@/lib/types';
 import { SearchIcon } from './icons';
@@ -42,13 +43,12 @@ export function Palette({ commands, bookmarks, onSearch, onOpen, onClose }: Prop
       ...posts.map((b) => ({
         id: `post-${b.id}`,
         section: 'Bookmarks',
-        label: b.text.replace(/\s+/g, ' ').slice(0, 90) || 'Unavailable post',
+        label: b.text.replaceAll(/\s+/g, ' ').slice(0, 90) || 'Unavailable post',
         hint: b.authorHandle ? `@${b.authorHandle}` : undefined,
         icon: <Avatar src={b.authorAvatar} size={16} />,
         run: () => onOpen(b.id),
       })),
-    );
-    matched.push({ id: 'search', section: 'Search', label: `Search bookmarks for “${query.trim()}”`, icon: <SearchIcon />, run: () => onSearch(query.trim()) });
+     { id: 'search', section: 'Search', label: `Search bookmarks for “${query.trim()}”`, icon: <SearchIcon />, run: () => onSearch(query.trim()) });
     return matched;
   }, [q, query, commands, bookmarks, onOpen, onSearch]);
 
@@ -101,7 +101,7 @@ export function Palette({ commands, bookmarks, onSearch, onOpen, onClose }: Prop
               {entry.section !== entries[i - 1]?.section && (
                 <p className="px-2.5 pb-1 pt-2 text-[11.5px] font-medium text-faint">{entry.section}</p>
               )}
-              <button
+              <button type="button"
                 data-active={i === cursor}
                 onMouseMove={() => setCursor(i)}
                 onClick={() => run(entry)}
