@@ -172,7 +172,11 @@ export default defineBackground(() => {
   }
 
   let queue: Promise<unknown> = Promise.resolve();
-  const enqueue = <T,>(run: () => Promise<T>) => (queue = queue.then(run, run));
+  const enqueue = <T,>(run: () => Promise<T>) => {
+    const result = queue.then(run, run);
+    queue = result;
+    return result;
+  };
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const run = () => Promise.resolve(handle(message, sender.tab?.id));

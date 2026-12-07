@@ -48,7 +48,8 @@ export function Palette({ commands, bookmarks, onSearch, onOpen, onClose }: Prop
         icon: <Avatar src={b.authorAvatar} size={16} />,
         run: () => onOpen(b.id),
       })),
-     { id: 'search', section: 'Search', label: `Search bookmarks for “${query.trim()}”`, icon: <SearchIcon />, run: () => onSearch(query.trim()) });
+      { id: 'search', section: 'Search', label: `Search bookmarks for “${query.trim()}”`, icon: <SearchIcon />, run: () => onSearch(query.trim()) },
+    );
     return matched;
   }, [q, query, commands, bookmarks, onOpen, onSearch]);
 

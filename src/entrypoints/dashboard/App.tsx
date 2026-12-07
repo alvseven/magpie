@@ -198,37 +198,36 @@ export function App() {
 
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    const s = { results, activeId, selected, palette, triage, aiPanel, byId, copy };
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      if (!s.triage && !s.aiPanel) setPalette((v) => !v);
+      if (!triage && !aiPanel) setPalette((v) => !v);
       return;
     }
-    if (s.palette || s.triage || s.aiPanel || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((event.target instanceof HTMLElement ? event.target.tagName : ''));
+    if (palette || triage || aiPanel || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target instanceof HTMLElement ? event.target.tagName : '');
     if (typing) return;
     if (event.key === '/') {
       event.preventDefault();
       searchRef.current?.focus();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const index = s.results.findIndex((b) => b.id === s.activeId);
-      const next = Math.max(0, Math.min(s.results.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
-      const target = s.results[next];
+      const index = results.findIndex((b) => b.id === activeId);
+      const next = Math.max(0, Math.min(results.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+      const target = results[next];
       if (!target) return;
       setVisible((v) => (next >= v ? next + PAGE : v));
       setActiveId(target.id);
       anchor.current = target.id;
       requestAnimationFrame(() => listRef.current?.querySelector(`[data-id="${target.id}"]`)?.scrollIntoView({ block: 'nearest' }));
-    } else if (event.key.toLowerCase() === 't' && (s.activeId || s.selected.size)) {
+    } else if (event.key.toLowerCase() === 't' && (activeId || selected.size)) {
       event.preventDefault();
       editorRef.current?.focus();
-    } else if (event.key.toLowerCase() === 'c' && (s.activeId || s.selected.size)) {
+    } else if (event.key.toLowerCase() === 'c' && (activeId || selected.size)) {
       event.preventDefault();
-      const active = s.activeId ? s.byId.get(s.activeId) : undefined;
-      void s.copy(s.selected.size ? s.results.filter((b) => s.selected.has(b.id)) : active ? [active] : []);
+      const current = activeId ? byId.get(activeId) : undefined;
+      void copy(selected.size ? results.filter((b) => selected.has(b.id)) : current ? [current] : []);
     } else if (event.key === 'Escape') {
-      if (s.selected.size) setSelected(new Set());
+      if (selected.size) setSelected(new Set());
       else setActiveId(null);
     }
   });
