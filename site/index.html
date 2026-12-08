@@ -58,7 +58,7 @@
             "applicationCategory": "BrowserApplication",
             "applicationSubCategory": "Bookmark manager",
             "operatingSystem": "Chrome, Arc, Brave, Edge",
-            "softwareVersion": "0.1.0",
+            "softwareVersion": "0.2.0",
             "isAccessibleForFree": true,
             "license": "https://opensource.org/licenses/MIT",
             "image": "https://getmagpie.io/og.png",
@@ -74,6 +74,8 @@
               "Tag bookmarks one at a time or in bulk",
               "Keyboard triage for untagged bookmarks",
               "Command palette",
+              "Optional AI tagging with your own API key",
+              "Copy posts as text",
               "Browse bookmarks by author",
               "Find deleted and unavailable posts",
               "Remove bookmarks on X"
@@ -112,7 +114,7 @@
                 "name": "Is magpie safe? Where is my data stored?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Your bookmarks and tags are stored in your own browser and nowhere else. magpie has no server, no account and no analytics, and it only talks to X, using the session you are already logged in with. It never sees your X password."
+                  "text": "Your bookmarks and tags are stored in your own browser. magpie has no server, no account and no analytics, and it only talks to X, using the session you are already logged in with. It never sees your X password. The one exception is optional AI tagging: if you add your own API key, the text of the posts being tagged goes to the AI provider you chose."
                 }
               },
               {
@@ -145,6 +147,14 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "magpie reads your bookmarks from the X website rather than an official API, so a change on X's side can pause syncing until magpie is updated. Everything you have already synced, including your tags, stays in your library."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does magpie use AI?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Only if you turn it on. Add your own Anthropic or OpenAI API key and magpie can sort your untagged bookmarks into your tags, or suggest tags while you triage. It is off by default, your key stays in your browser, and AI tags are marked so you can review or undo them."
                 }
               }
             ]
@@ -345,6 +355,14 @@
               <dd>Pulls in every bookmark and every X bookmark folder from the account you are logged in to.</dd>
             </div>
             <div>
+              <dt>AI tagging, if you want it</dt>
+              <dd>Add your own Anthropic or OpenAI key and magpie sorts the untagged pile into your tags. Off by default.</dd>
+            </div>
+            <div>
+              <dt>Copy as text</dt>
+              <dd>Copy one post or a whole selection as clean text, ready to paste into a note or an AI assistant.</dd>
+            </div>
+            <div>
               <dt>Browse by person</dt>
               <dd>See whose posts you save most, and open everything you kept from one account.</dd>
             </div>
@@ -370,10 +388,10 @@
 
       <section class="section on-ink privacy" id="privacy">
         <div class="wrap">
-          <h2>Your bookmarks never leave your browser.</h2>
+          <h2>Your bookmarks stay in your browser.</h2>
           <p class="privacy-lede">
-            What you save says a lot about you. magpie keeps your library in your own browser and has nowhere
-            else to send it. Read the <a href="/privacy">privacy policy</a> or
+            What you save says a lot about you. magpie keeps your library in your own browser. Nothing
+            leaves it unless you turn on the optional AI tagging with your own key. Read the <a href="/privacy">privacy policy</a> or
             <a href="https://github.com/alvseven/magpie">check the code</a> yourself.
           </p>
           <ul class="facts">
@@ -387,7 +405,7 @@
             </li>
             <li>
               <strong>No tracking</strong>
-              <span>No analytics and no ads. magpie only ever talks to X.</span>
+              <span>No analytics and no ads. magpie only talks to X, unless you turn on AI tagging.</span>
             </li>
           </ul>
         </div>
@@ -515,9 +533,10 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
               </summary>
               <p>
-                Your bookmarks and tags are stored in your own browser and nowhere else. magpie has no server, no
-                account and no analytics, and it only talks to X, using the session you are already logged
-                in with. It never sees your X password.
+                Your bookmarks and tags are stored in your own browser. magpie has no server, no account and no
+                analytics, and it only talks to X, using the session you are already logged in with. It never
+                sees your X password. The one exception is optional AI tagging: if you add your own API key,
+                the text of the posts being tagged goes to the AI provider you chose.
               </p>
             </details>
             <details>
@@ -560,6 +579,17 @@
                 magpie reads your bookmarks from the X website rather than an official API, so a change on X's
                 side can pause syncing until magpie is updated. Everything you have already synced, including
                 your tags, stays in your library.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Does magpie use AI?
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </summary>
+              <p>
+                Only if you turn it on. Add your own Anthropic or OpenAI API key and magpie can sort your
+                untagged bookmarks into your tags, or suggest tags while you triage. It is off by default, your
+                key stays in your browser, and AI tags are marked so you can review or undo them.
               </p>
             </details>
           </div>
