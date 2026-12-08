@@ -506,6 +506,27 @@ p {
   gap: 8px;
 }
 
+.checks {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15.500px;
+  font-weight: 500;
+}
+
+.checks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.checks svg {
+  flex: none;
+  color: #1a9e90;
+}
+
 kbd {
   display: inline-grid;
   place-items: center;
