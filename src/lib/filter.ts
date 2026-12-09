@@ -89,7 +89,8 @@ export function pickRediscover(all: Bookmark[], count: number, now = Date.now(),
   const picks: string[] = [];
   const candidates = [...pool];
   while (picks.length < count && candidates.length) {
-    picks.push(candidates.splice(Math.floor(random() * candidates.length), 1)[0]!.id);
+    const [pick] = candidates.splice(Math.floor(random() * candidates.length), 1);
+    if (pick) picks.push(pick.id);
   }
   return picks;
 }

@@ -1,4 +1,5 @@
-import Dexie, { type Table } from 'dexie';
+import Dexie from 'dexie';
+import type { Table } from 'dexie';
 import type { Bookmark, Folder, ParsedBookmark, SyncState, Tag } from './types';
 
 export interface AiRun {
@@ -32,6 +33,7 @@ class MagpieDB extends Dexie {
 export const db = new MagpieDB();
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a key is only ever written by setMeta with the matching type
   return (await db.meta.get(key))?.value as T | undefined;
 }
 
@@ -53,7 +55,7 @@ function merge(existing: Bookmark | undefined, p: ParsedBookmark, now: number, f
     order,
     bookmarkedAt,
     tags: existing?.tags ?? [],
-    ...(existing?.aiTags ? { aiTags: existing.aiTags } : {}),
+    aiTags: existing?.aiTags,
     folderIds: [...folderIds],
     firstSeenAt: existing?.firstSeenAt ?? now,
     lastSeenAt: now,
@@ -131,8 +133,8 @@ export function applyAiTags(picks: Map<string, string[]>, runAt: number) {
     const names = new Set(await db.tags.toCollection().primaryKeys());
     let count = 0;
     for (const b of await db.bookmarks.bulkGet([...picks.keys()])) {
-      if (!b || b.status !== 'ok' || b.tags.length) continue;
-      const tags = picks.get(b.id)!;
+      const tags = b && picks.get(b.id);
+      if (!b || !tags || b.status !== 'ok' || b.tags.length) continue;
       for (const name of tags) {
         if (names.has(name)) continue;
         names.add(name);

@@ -2,7 +2,8 @@ import type { ReactNode, Ref } from 'react';
 import { keepAiTags } from '@/lib/db';
 import { formatCount, formatDate, postUrl } from '@/lib/format';
 import type { Bookmark, Folder, Media, Tag } from '@/lib/types';
-import { TagEditor, type TagEditorHandle } from './TagEditor';
+import { TagEditor } from './TagEditor';
+import type { TagEditorHandle } from './TagEditor';
 import { AlertIcon, CloseIcon, CopyIcon, ExternalIcon, EyeIcon, HeartIcon, ReplyIcon, RepostIcon, SparkleIcon, TrashIcon } from './icons';
 import { Avatar, IconButton } from './ui';
 
@@ -82,7 +83,7 @@ interface Props {
 
 export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onCopy, onRemove, onClose }: Props) {
   const inFolders = folders.filter((f) => b.folderIds.includes(f.id));
-  const stats: [string, ReactNode, number][] = [['Likes', <HeartIcon />, b.likes], ['Reposts', <RepostIcon />, b.reposts], ['Replies', <ReplyIcon />, b.replies], ['Views', <EyeIcon />, b.views]];
+  const stats: [string, typeof HeartIcon, number][] = [['Likes', HeartIcon, b.likes], ['Reposts', RepostIcon, b.reposts], ['Replies', ReplyIcon, b.replies], ['Views', EyeIcon, b.views]];
   const facts: [string, ReactNode][] = [];
   if (b.createdAt) facts.push(['Posted', formatDate(b.createdAt)]);
   if (b.bookmarkedAt) facts.push(['Saved', formatDate(b.bookmarkedAt)]);
@@ -90,7 +91,7 @@ export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onCop
   if (b.links.length) {
     facts.push([
       'Links',
-      <span className="block space-y-0.5">
+      <span key="links" className="block space-y-0.5">
         {b.links.map((l) => (
           <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="block truncate text-accent underline-offset-2 hover:underline">{l.display}</a>
         ))}
@@ -105,7 +106,7 @@ export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onCop
         <div className="min-w-0 flex-1 leading-[18px]">
           <p className="truncate font-semibold">{b.authorName || 'Unknown author'}</p>
           {b.authorHandle ? (
-            <button onClick={() => onAuthor(b.authorHandle)} title={`All bookmarks from @${b.authorHandle}`} className="block max-w-full truncate text-muted hover:text-accent">
+            <button type="button" onClick={() => onAuthor(b.authorHandle)} title={`All bookmarks from @${b.authorHandle}`} className="block max-w-full truncate text-muted hover:text-accent">
               @{b.authorHandle}
             </button>
           ) : (
@@ -125,8 +126,8 @@ export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onCop
 
         {b.status === 'ok' && (
           <div className="flex gap-4 text-[12px] text-muted">
-            {stats.map(([label, icon, value]) => (
-              <span key={label} title={label} className="flex items-center gap-1 [&>svg]:size-[13px]">{icon}{formatCount(value)}</span>
+            {stats.map(([label, Icon, value]) => (
+              <span key={label} title={label} className="flex items-center gap-1 [&>svg]:size-[13px]"><Icon />{formatCount(value)}</span>
             ))}
           </div>
         )}
@@ -152,7 +153,7 @@ export function Preview({ bookmark: b, tags, folders, editorRef, onAuthor, onCop
           <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
             <SparkleIcon width={13} height={13} className="shrink-0 text-accent" />
             <span className="min-w-0 flex-1 truncate">AI added {b.aiTags.join(', ')}</span>
-            <button onClick={() => void keepAiTags([b.id])} className="press h-6 shrink-0 rounded-md border border-line px-2 text-ink hover:bg-raised">Keep</button>
+            <button type="button" onClick={() => void keepAiTags([b.id])} className="press h-6 shrink-0 rounded-md border border-line px-2 text-ink hover:bg-raised">Keep</button>
           </p>
         ) : null}
       </footer>

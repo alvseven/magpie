@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AiError, PROVIDERS, explain, listModels, pickExamples, pickModel, tagBatch, toBatches, type AiModel, type AiSettings, type Provider } from '@/lib/ai';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { AiError, PROVIDERS, PROVIDER_IDS, explain, listModels, pickExamples, pickModel, tagBatch, toBatches } from '@/lib/ai';
+import type { AiModel, AiSettings, Provider } from '@/lib/ai';
 import { addTag, applyAiTags, db, setMeta } from '@/lib/db';
 import type { Bookmark, Tag } from '@/lib/types';
 import { CloseIcon, SparkleIcon } from './icons';
@@ -47,22 +48,25 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
     abort.current?.abort();
     onClose();
   };
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape') close();
+  });
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && closeRef.current();
-    document.addEventListener('keydown', onKey);
+    const listener = (event: KeyboardEvent) => onKey(event);
+    document.addEventListener('keydown', listener);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', listener);
       abort.current?.abort();
     };
   }, []);
 
+  const savedProvider = settings?.provider;
+  const savedKey = settings?.apiKey;
   useEffect(() => {
-    if (!settings || editing || models.length) return;
-    listModels(settings.provider, settings.apiKey).then(setModels, () => {});
-  }, [settings?.provider, settings?.apiKey, editing, models.length]);
+    if (!savedProvider || !savedKey || editing || models.length) return;
+    listModels(savedProvider, savedKey).then(setModels, () => {});
+  }, [savedProvider, savedKey, editing, models.length]);
 
   const connect = async () => {
     setBusy(true);
@@ -76,8 +80,8 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
       setModels(found);
       setKey('');
       setEditing(false);
-    } catch (problem) {
-      setError(explain(problem));
+    } catch (error_) {
+      setError(explain(error_));
     } finally {
       setBusy(false);
     }
@@ -109,10 +113,10 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
       if (seed) await step(seed);
       await Promise.all(Array.from({ length: WORKERS }, worker));
       setProgress({ state: controller.signal.aborted ? 'stopped' : 'done', ...state });
-    } catch (problem) {
+    } catch (error_) {
       const stopped = controller.signal.aborted;
       controller.abort();
-      setProgress(stopped ? { state: 'stopped', ...state } : { state: 'error', ...state, message: explain(problem) });
+      setProgress(stopped ? { state: 'stopped', ...state } : { state: 'error', ...state, message: explain(error_) });
     }
   };
 
@@ -138,7 +142,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
         <header className="flex h-12 items-center gap-2.5 border-b border-line px-4">
           <SparkleIcon className="text-accent" />
           <span className="flex-1 font-semibold">AI tagging</span>
-          <button onClick={close} aria-label="Close" className="press grid size-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><CloseIcon /></button>
+          <button type="button" onClick={close} aria-label="Close" className="press grid size-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><CloseIcon /></button>
         </header>
 
         {editing || !settings ? (
@@ -158,7 +162,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
             <div>
               <p className="mb-1.5 font-medium">Provider</p>
               <div className="grid grid-cols-2 gap-2">
-                {(Object.keys(PROVIDERS) as Provider[]).map((id) => (
+                {PROVIDER_IDS.map((id) => (
                   <button key={id} type="button" aria-pressed={provider === id} onClick={() => setProvider(id)} className={`press h-8 rounded-md border ${provider === id ? 'border-accent bg-tint font-medium' : 'border-line hover:bg-raised'}`}>
                     {PROVIDERS[id].name}
                   </button>
@@ -222,12 +226,12 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
                   {progress.message && <p className="text-danger" role="alert">{progress.message}</p>}
                   <div className="flex justify-end gap-2">
                     {running ? (
-                      <button onClick={stop} className={quiet}>Stop</button>
+                      <button type="button" onClick={stop} className={quiet}>Stop</button>
                     ) : (
                       <>
-                        {undoable > 0 && <button onClick={() => void undo()} className={quiet}>Undo this run</button>}
-                        {progress.tagged > 0 && <button onClick={onReview} className={solid}>Review AI tags</button>}
-                        {!progress.tagged && <button onClick={() => setProgress(null)} className={quiet}>Back</button>}
+                        {undoable > 0 && <button type="button" onClick={() => void undo()} className={quiet}>Undo this run</button>}
+                        {progress.tagged > 0 && <button type="button" onClick={onReview} className={solid}>Review AI tags</button>}
+                        {!progress.tagged && <button type="button" onClick={() => setProgress(null)} className={quiet}>Back</button>}
                       </>
                     )}
                   </div>
@@ -242,8 +246,8 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
                         : 'Tags every untagged post in your inbox. AI tags are marked so you can review or undo them. This uses your own API credit.'}
                   </p>
                   <div className="flex items-center justify-end gap-2">
-                    {undoable > 0 && <button onClick={() => void undo()} className={quiet}>Undo last run</button>}
-                    <button onClick={() => void run()} disabled={!inbox.length || needsTags} className={solid}>
+                    {undoable > 0 && <button type="button" onClick={() => void undo()} className={quiet}>Undo last run</button>}
+                    <button type="button" onClick={() => void run()} disabled={!inbox.length || needsTags} className={solid}>
                       Auto-tag {inbox.length} {inbox.length === 1 ? 'post' : 'posts'}
                     </button>
                   </div>
@@ -261,9 +265,9 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
                     ))}
                   </select>
                 </label>
-                <button onClick={() => setEditing(true)} disabled={running} className={quiet}>Change key</button>
+                <button type="button" onClick={() => setEditing(true)} disabled={running} className={quiet}>Change key</button>
               </div>
-              <button onClick={() => void turnOff()} disabled={running} className="text-muted underline-offset-2 hover:text-danger hover:underline">Remove key and turn off</button>
+              <button type="button" onClick={() => void turnOff()} disabled={running} className="text-muted underline-offset-2 hover:text-danger hover:underline">Remove key and turn off</button>
             </div>
           </div>
         )}

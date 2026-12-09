@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { applyFilters, parseQuery, pickRediscover, type Filters } from '../src/lib/filter';
+import { applyFilters, parseQuery, pickRediscover } from '../src/lib/filter';
+import type { Filters } from '../src/lib/filter';
 import { bookmarkedAtFromSortIndex, parseFolders, parseTimeline } from '../src/lib/parse';
 import { formatForCopy } from '../src/lib/format';
 import type { Bookmark } from '../src/lib/types';
@@ -47,7 +48,7 @@ describe('parseTimeline', () => {
       timeline([tweet('1'), { entryId: 'cursor-bottom-1', content: { value: 'NEXT', cursorType: 'Bottom' } }]),
     );
     expect(page.cursor).toBe('NEXT');
-    const [b] = page.bookmarks;
+    const b = page.bookmarks[0]!;
     expect(b).toMatchObject({
       id: '1',
       unavailable: false,
@@ -59,7 +60,7 @@ describe('parseTimeline', () => {
       kinds: ['image', 'link'],
       bookmarkedAt: savedAt,
     });
-    expect(b.links[0].domain).toBe('example.com');
+    expect(b.links[0]?.domain).toBe('example.com');
     expect(b.createdAt).toBe(Date.UTC(2018, 9, 10, 20, 19, 24));
   });
 
@@ -77,15 +78,15 @@ describe('parseTimeline', () => {
     legacy.full_text = 'https://t.co/art';
     legacy.entities = { urls: [{ url: 'https://t.co/art', expanded_url: 'http://x.com/i/article/123', display_url: 'x.com/i/article/123' }] };
     legacy.extended_entities = undefined;
-    const [b] = parseTimeline(timeline([entry])).bookmarks;
+    const b = parseTimeline(timeline([entry])).bookmarks[0]!;
     expect(b.text).toBe('How indexes work &amp; why\n\nA short tour of B-trees.\nStart here…');
-    expect(b.links[0].url).toBe('http://x.com/i/article/123');
+    expect(b.links[0]?.url).toBe('http://x.com/i/article/123');
     expect(b.kinds).toEqual(['link']);
   });
 
   test('prefers long-form note text', () => {
     const entry = tweet('3', { note_tweet: { note_tweet_results: { result: { text: 'the full long post', entity_set: { urls: [] } } } } });
-    expect(parseTimeline(timeline([entry])).bookmarks[0].text).toBe('the full long post');
+    expect(parseTimeline(timeline([entry])).bookmarks[0]?.text).toBe('the full long post');
   });
 
   test('flags tombstones and missing results as unavailable', () => {

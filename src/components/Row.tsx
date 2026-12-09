@@ -25,10 +25,9 @@ export const Row = memo(function Row({ bookmark: b, active, selected, selecting,
       aria-selected={active}
       data-id={b.id}
       onClick={(e) => onOpen(b.id, e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'open')}
-      style={{ '--surface-here': active ? 'var(--raised)' : selected ? 'var(--tint)' : 'var(--surface)' } as React.CSSProperties}
-      className={`group h-10 cursor-default border-b border-line ${ROW_GRID} ${active ? 'bg-raised' : selected ? 'bg-tint' : 'hover:bg-raised/50'}`}
+      className={`group h-10 cursor-default border-b border-line ${ROW_GRID} ${active ? 'bg-raised [--surface-here:var(--raised)]' : selected ? 'bg-tint [--surface-here:var(--tint)]' : '[--surface-here:var(--surface)] hover:bg-raised/50'}`}
     >
-      <button
+      <button type="button"
         role="checkbox"
         aria-checked={selected}
         aria-label="Select"
@@ -44,7 +43,7 @@ export const Row = memo(function Row({ bookmark: b, active, selected, selecting,
       <span className={`truncate font-medium ${dead ? 'text-muted' : ''}`}>{b.authorName || b.authorHandle || 'Unavailable'}</span>
       <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
         <span className={`min-w-0 flex-1 truncate ${dead ? 'text-faint line-through' : 'text-muted'}`}>
-          {dead && !b.text ? (b.reason ?? 'Unavailable on X') : b.text.replace(/\s+/g, ' ')}
+          {dead && !b.text ? (b.reason ?? 'Unavailable on X') : b.text.replaceAll(/\s+/g, ' ')}
         </span>
         {b.tags.slice(0, 2).map((tag) => <span key={tag} className="flex max-w-24 shrink-0"><TagChip name={tag} /></span>)}
         {b.tags.length > 2 && <span className="shrink-0 text-[11.5px] text-faint">+{b.tags.length - 2}</span>}
