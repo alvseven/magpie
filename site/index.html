@@ -349,14 +349,35 @@
             </div>
           </article>
 
+          <article class="feature">
+            <div class="feature-copy">
+              <h3>Let AI sort the pile, if you want</h3>
+              <p>
+                Add your own Anthropic or OpenAI key and magpie files your untagged bookmarks under your tags. It
+                picks only from the tags you made, unless you let it create new ones. Every AI tag is marked, so
+                you can review it, keep it or undo the whole run.
+              </p>
+              <ul class="checks">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500" /></svg>Off until you turn it on</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500" /></svg>Uses your own API key</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500" /></svg>Sends only the text of your posts</li>
+              </ul>
+            </div>
+            <div class="shot shot-crop" style="--zoom: 194%; --x: -24.300%; --y: -9.900%">
+              <img
+                src="/img/ai-tagging.webp"
+                width="1360"
+                height="860"
+                loading="lazy"
+                alt="The AI tagging panel: three tags to sort into, a finished run that tagged 7 of 28 posts, and buttons to undo the run or review the AI tags."
+              />
+            </div>
+          </article>
+
           <dl class="more">
             <div>
               <dt>One-click sync</dt>
               <dd>Pulls in every bookmark and every X bookmark folder from the account you are logged in to.</dd>
-            </div>
-            <div>
-              <dt>AI tagging, if you want it</dt>
-              <dd>Add your own Anthropic or OpenAI key and magpie sorts the untagged pile into your tags. Off by default.</dd>
             </div>
             <div>
               <dt>Copy as text</dt>
@@ -458,6 +479,11 @@
                   <th scope="row">Organize many posts at once</th>
                   <td class="yes" data-label="magpie">Select a range and tag it</td>
                   <td class="no" data-label="X bookmarks">One post at a time</td>
+                </tr>
+                <tr>
+                  <th scope="row">Sorts untagged posts for you</th>
+                  <td class="yes" data-label="magpie">Optional AI tagging, with your own API key</td>
+                  <td class="no" data-label="X bookmarks">No</td>
                 </tr>
                 <tr>
                   <th scope="row">Filter by photos, videos, links or date</th>
