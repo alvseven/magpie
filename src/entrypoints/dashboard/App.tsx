@@ -208,6 +208,9 @@ export function App() {
     setActiveId(null);
     if (ai) void startAsk(ai, question, all, tags.map((t) => t.name));
   }, [ai, all, tags, goTo, startAsk]);
+  useEffect(() => {
+    if (!ai) stopAsk();
+  }, [ai, stopAsk]);
   const search = useCallback((query: string) => update({ view: { type: 'all' }, ...DEFAULTS, query }), [update]);
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {

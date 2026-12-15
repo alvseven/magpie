@@ -89,6 +89,12 @@ describe('question and answer', () => {
     });
   });
 
+  test('expands citation ranges, within the posts that were sent', () => {
+    for (const range of ['[2-3]', '[2 – 3]', '[2-900000000]']) {
+      expect(reply(`See ${range}`).parts).toEqual([{ text: 'See ' }, { id: 'b', n: 1 }, { id: 'c', n: 2 }]);
+    }
+  });
+
   test('drops citations of posts that were never sent', () => {
     expect(reply('Yes [9].', [0, 12, 'x'])).toEqual({ parts: [{ text: 'Yes ' }, { text: '.' }], ids: [], read: 3 });
   });

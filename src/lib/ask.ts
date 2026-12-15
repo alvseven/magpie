@@ -182,14 +182,16 @@ export function readReply(raw: string, posts: Bookmark[]): Answer {
     if (id && !ids.includes(id)) ids.push(id);
     return id;
   };
-  for (const piece of text.split(/(\[\d+(?:\s*,\s*\d+)*\])/)) {
-    if (!/^\[\d[\d\s,]*\]$/.test(piece)) {
+  for (const piece of text.split(/(\[\d+(?:\s*[,–-]\s*\d+)*\])/)) {
+    if (!/^\[\d[\d\s,–-]*\]$/.test(piece)) {
       if (piece) parts.push({ text: piece });
       continue;
     }
-    for (const n of piece.match(/\d+/g) ?? []) {
-      const id = cite(Number(n));
-      if (id) parts.push({ id, n: ids.indexOf(id) + 1 });
+    for (const [, first, last = first] of piece.matchAll(/(\d+)(?:\s*[–-]\s*(\d+))?/g)) {
+      for (let n = Number(first); n <= Math.min(Number(last), posts.length); n++) {
+        const id = cite(n);
+        if (id) parts.push({ id, n: ids.indexOf(id) + 1 });
+      }
     }
   }
   for (const n of Array.isArray(reply.posts) ? reply.posts : []) cite(Number(n));
