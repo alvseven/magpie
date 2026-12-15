@@ -7,7 +7,9 @@
     "dev": "wxt",
     "build": "wxt build",
     "zip": "wxt zip",
-    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "bun test",
     "postinstall": "wxt prepare"
   },
@@ -20,12 +22,15 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.2.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.4.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@wxt-dev/module-react": "^1.2.2",
+    "oxlint": "^1.94.0",
     "tailwindcss": "^4.3.5",
+    "tsrs": "^7.1.0-beta.tsrs2",
     "typescript": "^7.0.2",
     "wxt": "^0.21.5"
   },

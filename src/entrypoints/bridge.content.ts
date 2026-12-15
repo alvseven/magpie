@@ -1,4 +1,5 @@
-import { BRIDGE_SOURCE, PAGE_SOURCE, type BridgeCommand, type PageMessage } from '@/lib/types';
+import { BRIDGE_SOURCE, PAGE_SOURCE } from '@/lib/types';
+import type { BridgeCommand, PageMessage } from '@/lib/types';
 
 export default defineContentScript({
   matches: ['https://x.com/*'],

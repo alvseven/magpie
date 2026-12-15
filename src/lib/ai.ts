@@ -15,6 +15,8 @@ export interface AiModel {
   name: string;
 }
 
+export const PROVIDER_IDS: Provider[] = ['anthropic', 'openai'];
+
 export const PROVIDERS: Record<Provider, { name: string; keysUrl: string; preferred: (id: string) => boolean }> = {
   anthropic: { name: 'Anthropic', keysUrl: 'https://platform.claude.com/settings/keys', preferred: (id) => id === 'claude-haiku-5-5' },
   openai: { name: 'OpenAI', keysUrl: 'https://platform.openai.com/api-keys', preferred: (id) => id.includes('mini') },
@@ -65,6 +67,14 @@ export function systemPrompt(allowNew: boolean) {
 
 export type Examples = Map<string, string[]>;
 
+interface PromptPost {
+  n: number;
+  author: string;
+  text: string;
+  quoting?: string;
+  links?: string[];
+}
+
 export function pickExamples(bookmarks: Bookmark[], tags: string[]): Examples {
   const examples: Examples = new Map();
   for (const b of [...bookmarks].sort((x, y) => y.order - x.order)) {
@@ -73,7 +83,7 @@ export function pickExamples(bookmarks: Bookmark[], tags: string[]): Examples {
       if (!tags.includes(tag) || b.aiTags?.includes(tag)) continue;
       const list = examples.get(tag) ?? [];
       if (list.length >= EXAMPLES_PER_TAG) continue;
-      const line = b.text.replace(/\s+/g, ' ');
+      const line = b.text.replaceAll(/\s+/g, ' ');
       list.push(line.length > EXAMPLE_CHARS ? `${line.slice(0, EXAMPLE_CHARS)}…` : line);
       examples.set(tag, list);
     }
@@ -82,13 +92,12 @@ export function pickExamples(bookmarks: Bookmark[], tags: string[]): Examples {
 }
 
 export function toPrompt(posts: Bookmark[], tags: string[], examples: Examples = new Map()) {
-  const items = posts.map((b, i) => ({
-    n: i + 1,
-    author: b.authorHandle,
-    text: b.text,
-    ...(b.quoted ? { quoting: `@${b.quoted.handle}: ${b.quoted.text}` } : {}),
-    ...(b.links.length ? { links: [...new Set(b.links.map((l) => l.domain))] } : {}),
-  }));
+  const items = posts.map((b, i) => {
+    const item: PromptPost = { n: i + 1, author: b.authorHandle, text: b.text };
+    if (b.quoted) item.quoting = `@${b.quoted.handle}: ${b.quoted.text}`;
+    if (b.links.length) item.links = [...new Set(b.links.map((l) => l.domain))];
+    return item;
+  });
   const list = tags.length
     ? tags.map((t) => [`- ${t}`, ...(examples.get(t) ?? []).map((e) => `  filed here: ${JSON.stringify(e)}`)].join('\n')).join('\n')
     : '(none yet)';
@@ -128,7 +137,7 @@ export function readAnswer(raw: string, posts: Bookmark[], tags: string[], allow
     const picked: string[] = [];
     for (const value of entry.tags) {
       if (typeof value !== 'string') continue;
-      const name = value.trim().replace(/\s+/g, ' ');
+      const name = value.trim().replaceAll(/\s+/g, ' ');
       const existing = known.get(name.toLowerCase());
       if (existing) {
         if (!picked.includes(existing)) picked.push(existing);
@@ -146,7 +155,7 @@ async function askClaude(settings: AiSettings, system: string, content: string, 
   const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
   const request = {
     model: settings.model,
-    max_tokens: 16000,
+    max_tokens: 16_000,
     system,
     messages: [{ role: 'user' as const, content }],
     output_config: { effort: 'low' as const, format: { type: 'json_schema' as const, schema: SCHEMA } },
@@ -161,18 +170,23 @@ async function askClaude(settings: AiSettings, system: string, content: string, 
 }
 
 async function openai(settings: Pick<AiSettings, 'apiKey'>, path: string, signal?: AbortSignal, body?: unknown) {
+  const headers = new Headers({ authorization: `Bearer ${settings.apiKey}` });
+  if (body) headers.set('content-type', 'application/json');
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(`https://api.openai.com/v1/${path}`, {
       method: body ? 'POST' : 'GET',
-      headers: { authorization: `Bearer ${settings.apiKey}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       signal,
-    }).catch((error) => {
+    }).catch((error: unknown) => {
       if (signal?.aborted) throw error;
       throw new AiError("Couldn't reach the AI provider. Check your connection.");
     });
     if (response.status === 429 && attempt < 2) {
-      await new Promise((resolve) => setTimeout(resolve, Math.min(Number(response.headers.get('retry-after')) || 5, 30) * 1000));
+      const wait = Math.min(Number(response.headers.get('retry-after')) || 5, 30) * 1000;
+      await new Promise((resolve) => {
+        setTimeout(resolve, wait);
+      });
       continue;
     }
     const json = await response.json().catch(() => null);

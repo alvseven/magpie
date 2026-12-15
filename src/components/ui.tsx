@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { tagHue } from '@/lib/format';
 import { CheckIcon, ChevronIcon, CloseIcon } from './icons';
@@ -20,10 +21,7 @@ export function Popover({ anchor, open, onClose, placement = 'bottom-start', mat
   const [style, setStyle] = useState<CSSProperties | null>(null);
 
   useLayoutEffect(() => {
-    if (!open) {
-      setStyle(null);
-      return;
-    }
+    if (!open) return;
     const place = () => {
       const rect = anchor.current?.getBoundingClientRect();
       if (!rect) return;
@@ -44,7 +42,8 @@ export function Popover({ anchor, open, onClose, placement = 'bottom-start', mat
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
-      const target = event.target as Node;
+      const target = event.target;
+      if (!(target instanceof Node)) return;
       if (!ref.current?.contains(target) && !anchor.current?.contains(target)) onClose();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -93,7 +92,7 @@ export function TagChip({ name, partial, onRemove }: { name: string; partial?: b
     >
       <span className="truncate leading-5">{name}</span>
       {onRemove && (
-        <button onClick={onRemove} aria-label={`Remove tag ${name}`} className="-mr-0.5 grid size-3.5 place-items-center rounded-sm opacity-60 hover:opacity-100">
+        <button type="button" onClick={onRemove} aria-label={`Remove tag ${name}`} className="-mr-0.5 grid size-3.5 place-items-center rounded-sm opacity-60 hover:opacity-100">
           <CloseIcon width={10} height={10} strokeWidth={2.500} />
         </button>
       )}
@@ -127,7 +126,7 @@ export function Menu<T extends string>({ label, value, options, defaultValue, on
 
   return (
     <>
-      <button
+      <button type="button"
         ref={anchor}
         onClick={() => toggle(!open)}
         onKeyDown={(event) => {
@@ -159,7 +158,7 @@ export function Menu<T extends string>({ label, value, options, defaultValue, on
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} placement="bottom-end">
         <div role="listbox" aria-label={label}>
           {options.map(([v, text], i) => (
-            <button
+            <button type="button"
               key={v}
               role="option"
               aria-selected={v === value}
@@ -179,7 +178,7 @@ export function Menu<T extends string>({ label, value, options, defaultValue, on
 
 export function IconButton({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       aria-label={label}
       title={label}

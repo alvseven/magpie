@@ -25,8 +25,8 @@ export function formatAgo(ms: number, now = Date.now()) {
 }
 
 export function tagHue(name: string) {
-  let hash = 2166136261;
-  for (const char of name) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  let hash = 2_166_136_261;
+  for (const char of name) hash = Math.imul(hash ^ char.charCodeAt(0), 16_777_619) >>> 0;
   return hash % 360;
 }
 

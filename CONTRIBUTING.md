@@ -22,8 +22,9 @@ bun run dev
 `bun run dev` opens a browser with the extension loaded and reloads it as you edit. Before opening a pull request, run:
 
 ```sh
-bun test
+bun run lint
 bun run typecheck
+bun test
 ```
 
 A few things to keep in mind:

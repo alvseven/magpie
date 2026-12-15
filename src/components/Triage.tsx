@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { pickExamples, tagBatch, type AiSettings } from '@/lib/ai';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { pickExamples, tagBatch } from '@/lib/ai';
+import type { AiSettings } from '@/lib/ai';
 import { addTag, removeTag } from '@/lib/db';
 import type { Bookmark, Tag } from '@/lib/types';
 import { PostBody } from './Preview';
-import { TagEditor, type TagEditorHandle } from './TagEditor';
+import { TagEditor } from './TagEditor';
+import type { TagEditorHandle } from './TagEditor';
 import { CheckIcon, SparkleIcon } from './icons';
 import { Avatar, TagChip } from './ui';
 
@@ -41,7 +43,7 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
   const done = index >= queue.length;
   const tagged = queue.filter((id) => byId.get(id)?.tags.length).length;
 
-  const exit = () => onExit([...marked].map((id) => byId.get(id)).filter((b): b is Bookmark => Boolean(b)));
+  const exit = () => onExit([...marked].flatMap((id) => byId.get(id) ?? []));
   const next = () => setIndex((i) => Math.min(i + 1, queue.length));
   const back = () => setIndex((i) => Math.max(i - 1, 0));
   const toggleTag = (name: string) => {
@@ -65,8 +67,6 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
     if (willMark) next();
   };
 
-  const handlers = useRef({ exit, next, back, toggleTag, toggleMark, acceptSuggestion, quick });
-  handlers.current = { exit, next, back, toggleTag, toggleMark, acceptSuggestion, quick };
 
   useEffect(() => () => abort.current.abort(), []);
 
@@ -87,25 +87,26 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
     );
   }, [index, ai, aiFailed, queue, byId, tags, bookmarks]);
 
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const tagName = event.target instanceof HTMLElement ? event.target.tagName : '';
+    if (tagName === 'INPUT' || event.metaKey || event.ctrlKey) return;
+    if (tagName === 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) return;
+    const quickTag = /^[1-9]$/.test(event.key) ? quick[Number(event.key) - 1] : undefined;
+    if (quickTag) toggleTag(quickTag.name);
+    else if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') next();
+    else if (event.key === 'ArrowLeft') back();
+    else if (event.key === 'Backspace' || event.key === 'Delete') toggleMark();
+    else if (/^[nt]$/i.test(event.key)) editorRef.current?.focus();
+    else if (event.key.toLowerCase() === 'a') acceptSuggestion();
+    else if (event.key === 'Escape') exit();
+    else return;
+    event.preventDefault();
+  });
+
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const h = handlers.current;
-      const tagName = (event.target as HTMLElement).tagName;
-      if (tagName === 'INPUT' || event.metaKey || event.ctrlKey) return;
-      if (tagName === 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) return;
-      const quickTag = /^[1-9]$/.test(event.key) ? h.quick[Number(event.key) - 1] : undefined;
-      if (quickTag) h.toggleTag(quickTag.name);
-      else if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') h.next();
-      else if (event.key === 'ArrowLeft') h.back();
-      else if (event.key === 'Backspace' || event.key === 'Delete') h.toggleMark();
-      else if (/^[nt]$/i.test(event.key)) editorRef.current?.focus();
-      else if (event.key.toLowerCase() === 'a') h.acceptSuggestion();
-      else if (event.key === 'Escape') h.exit();
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const listener = (event: KeyboardEvent) => onKey(event);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
   }, []);
 
   const keys: [string, string][] = [['←', 'Back'], ['→', 'Next'], ['1-9', 'Tag'], ['N', 'New tag'], ...(ai ? ([['A', 'Accept AI']] as [string, string][]) : []), ['⌫', 'Remove'], ['esc', 'Done']];
@@ -118,7 +119,7 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-raised">
           <div className="sheen h-full origin-left transition-transform duration-200 ease-out" style={{ transform: `scaleX(${queue.length ? index / queue.length : 1})` }} />
         </div>
-        <button onClick={exit} className="press flex h-7 items-center gap-2 rounded-md border border-line px-2 hover:bg-raised">
+        <button type="button" onClick={exit} className="press flex h-7 items-center gap-2 rounded-md border border-line px-2 hover:bg-raised">
           Done <span className="kbd text-faint">esc</span>
         </button>
       </header>
@@ -131,7 +132,7 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
             <p className="mt-1 text-muted">
               {tagged} tagged{marked.size ? `, ${marked.size} marked for removal` : ''}{queue.length - tagged - marked.size > 0 ? `, ${queue.length - tagged - marked.size} skipped` : ''}.
             </p>
-            <button onClick={exit} className="press mt-5 h-8 rounded-md bg-solid px-3 font-medium text-on-solid">
+            <button type="button" onClick={exit} className="press mt-5 h-8 rounded-md bg-solid px-3 font-medium text-on-solid">
               {marked.size ? `Review ${marked.size} removal${marked.size === 1 ? '' : 's'}` : 'Back to bookmarks'}
             </button>
           </div>
@@ -165,7 +166,7 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
                 <span className="text-faint">No tag fits this one.</span>
               ) : (
                 suggestion.map((name) => (
-                  <button key={name} onClick={() => toggleTag(name)} className="press flex shrink-0">
+                  <button type="button" key={name} onClick={() => toggleTag(name)} className="press flex shrink-0">
                     <TagChip name={name} partial={!current?.tags.includes(name)} />
                   </button>
                 ))
@@ -175,7 +176,7 @@ export function Triage({ bookmarks, tags, tagCounts, ai, onExit }: Props) {
           <TagEditor ref={editorRef} targets={current ? [current] : []} tags={tags} placement="above" />
           <div className="flex h-6 items-center gap-3 overflow-hidden">
             {quick.map((tag, i) => (
-              <button key={tag.name} onClick={() => toggleTag(tag.name)} className="press flex shrink-0 items-center gap-1.5">
+              <button type="button" key={tag.name} onClick={() => toggleTag(tag.name)} className="press flex shrink-0 items-center gap-1.5">
                 <span className="kbd text-muted">{i + 1}</span>
                 <TagChip name={tag.name} partial={!current?.tags.includes(tag.name)} />
               </button>

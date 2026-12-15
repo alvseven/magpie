@@ -1,4 +1,5 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { addTag, removeTag } from '@/lib/db';
 import type { Bookmark, Tag } from '@/lib/types';
 import { Popover, TagChip } from './ui';
@@ -54,7 +55,7 @@ export function TagEditor({ targets, tags, placement = 'below', ref }: Props) {
         className="flex min-h-8 cursor-text flex-wrap items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-[5px] focus-within:border-accent"
       >
         {[...applied].map(([tag, count]) => (
-          <TagChip key={tag} name={tag} partial={count !== targets.length} onRemove={() => removeTag(ids, tag)} />
+          <TagChip key={tag} name={tag} partial={count !== targets.length} onRemove={() => void removeTag(ids, tag)} />
         ))}
         <input
           ref={inputRef}
@@ -76,7 +77,8 @@ export function TagEditor({ targets, tags, placement = 'below', ref }: Props) {
               e.preventDefault();
               void apply(options[cursor] ?? name);
             } else if (e.key === 'Backspace' && !draft && applied.size) {
-              void removeTag(ids, [...applied.keys()].pop()!);
+              const last = [...applied.keys()].pop();
+              if (last) void removeTag(ids, last);
             } else if (e.key === 'Tab') {
               setOpen(false);
             } else if (e.key === 'Escape') {
@@ -91,10 +93,10 @@ export function TagEditor({ targets, tags, placement = 'below', ref }: Props) {
       </div>
       <Popover anchor={boxRef} open={open && options.length > 0} onClose={close} placement={placement === 'above' ? 'top-start' : 'bottom-start'} matchWidth>
         {options.map((option, i) => (
-          <button
+          <button type="button"
             key={option}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => apply(option)}
+            onClick={() => void apply(option)}
             onMouseEnter={() => setCursor(i)}
             className={`flex h-7 w-full items-center gap-2 rounded-md px-2 text-left ${i === cursor ? 'bg-raised' : ''}`}
           >

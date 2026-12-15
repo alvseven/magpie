@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { deleteTag } from '@/lib/db';
 import type { View } from '@/lib/filter';
 import { MOD_K, formatAgo, tagHue } from '@/lib/format';
@@ -48,7 +49,7 @@ interface ItemProps {
 function Item({ active, icon, label, count, onClick, onDelete }: ItemProps) {
   return (
     <div className="group/item relative">
-      <button
+      <button type="button"
         onClick={onClick}
         aria-current={active ? 'page' : undefined}
         className={`flex h-7 w-full items-center gap-2.5 rounded-md px-2 text-left ${active ? 'bg-shell-active text-shell-ink' : 'text-shell-muted hover:bg-shell-hover hover:text-shell-ink'}`}
@@ -58,7 +59,7 @@ function Item({ active, icon, label, count, onClick, onDelete }: ItemProps) {
         <span className={`text-[11.5px] text-shell-faint ${onDelete ? 'group-hover/item:invisible group-focus-within/item:invisible' : ''}`}>{count}</span>
       </button>
       {onDelete && (
-        <button
+        <button type="button"
           onClick={onDelete}
           aria-label={`Delete tag ${label}`}
           title="Delete tag"
@@ -104,7 +105,7 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
       </div>
 
       <div className="shrink-0 px-2 pb-3">
-        <button onClick={onPalette} className="flex h-7 w-full items-center gap-2 rounded-md border border-shell-line px-2 text-shell-muted hover:bg-shell-hover hover:text-shell-ink">
+        <button type="button" onClick={onPalette} className="flex h-7 w-full items-center gap-2 rounded-md border border-shell-line px-2 text-shell-muted hover:bg-shell-hover hover:text-shell-ink">
           <SearchIcon width={13} height={13} />
           <span className="flex-1 text-left">Search</span>
           <span className="kbd">{MOD_K}</span>
@@ -159,7 +160,7 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
               />
             ))}
             {authors.length > 5 && (
-              <button onClick={() => setAllPeople((v) => !v)} className="h-7 w-full rounded-md pl-[34px] pr-2 text-left text-shell-faint hover:bg-shell-hover hover:text-shell-ink">
+              <button type="button" onClick={() => setAllPeople((v) => !v)} className="h-7 w-full rounded-md pl-[34px] pr-2 text-left text-shell-faint hover:bg-shell-hover hover:text-shell-ink">
                 {allPeople ? 'Show fewer' : `Show all ${authors.length}`}
               </button>
             )}
@@ -168,11 +169,11 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
       </nav>
 
       <div className="shrink-0 space-y-1 border-t border-shell-line p-2">
-        <button onClick={onAi} className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-shell-ink hover:bg-shell-hover">
+        <button type="button" onClick={onAi} className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-shell-ink hover:bg-shell-hover">
           <span className="grid w-4 place-items-center"><SparkleIcon /></span>
           <span className="flex-1">AI tagging</span>
         </button>
-        <button
+        <button type="button"
           onClick={onTriage}
           disabled={!counts.untagged}
           className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-shell-ink hover:bg-shell-hover disabled:text-shell-faint disabled:hover:bg-transparent"
@@ -181,7 +182,7 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
           <span className="flex-1">Triage inbox</span>
           <span className="text-[11.5px] text-shell-faint">{counts.untagged}</span>
         </button>
-        <button onClick={onSync} disabled={running} className="flex h-10 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-shell-hover disabled:hover:bg-transparent">
+        <button type="button" onClick={onSync} disabled={running} className="flex h-10 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-shell-hover disabled:hover:bg-transparent">
           <span className="grid w-4 place-items-center"><SyncIcon className={running ? 'spin' : ''} /></span>
           <span className="min-w-0 flex-1 leading-4">
             <span className="block">{running ? 'Syncing from X' : 'Sync from X'}</span>

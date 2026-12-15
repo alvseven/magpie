@@ -21,8 +21,12 @@ export default defineBackground(() => {
 
   async function waitForHello(tabId: number) {
     const ready = await Promise.race([
-      new Promise<boolean>((resolve) => helloWaiters.set(tabId, () => resolve(true))),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 25_000)),
+      new Promise<boolean>((resolve) => {
+        helloWaiters.set(tabId, () => resolve(true));
+      }),
+      new Promise<boolean>((resolve) => {
+        setTimeout(() => resolve(false), 25_000);
+      }),
     ]);
     helloWaiters.delete(tabId);
     return ready;
@@ -52,7 +56,7 @@ export default defineBackground(() => {
     } finally {
       starting = false;
     }
-    if (!(await waitForHello(state.tabId!))) {
+    if (state.tabId === undefined || !(await waitForHello(state.tabId))) {
       await enqueue(async () => {
         const latest = await getSync();
         if (latest.status === 'running' && latest.startedAt === state.startedAt) {
@@ -129,7 +133,9 @@ export default defineBackground(() => {
     const send = (tabId: number) =>
       Promise.race([
         browser.tabs.sendMessage(tabId, { cmd: 'unbookmark', ids }).catch(() => undefined) as Promise<Result | undefined>,
-        new Promise<undefined>((resolve) => setTimeout(resolve, 20_000 + ids.length * 5_000)),
+        new Promise<undefined>((resolve) => {
+          setTimeout(resolve, 20_000 + ids.length * 5000);
+        }),
       ]);
 
     for (const tab of await browser.tabs.query({ url: 'https://x.com/*' })) {
@@ -140,9 +146,8 @@ export default defineBackground(() => {
 
     if (!result) {
       const tab = await browser.tabs.create({ url: BOOKMARKS_URL, active: false });
-      const tabId = tab.id!;
-      if (await waitForHello(tabId)) result = await send(tabId);
-      await closeTab(tabId);
+      if (tab.id !== undefined && (await waitForHello(tab.id))) result = await send(tab.id);
+      await closeTab(tab.id);
     }
 
     if (!result) return { ok: [], failed: ids };
@@ -167,12 +172,16 @@ export default defineBackground(() => {
   }
 
   let queue: Promise<unknown> = Promise.resolve();
-  const enqueue = <T,>(run: () => Promise<T>) => (queue = queue.then(run, run)) as Promise<T>;
+  const enqueue = <T,>(run: () => Promise<T>) => {
+    const result = queue.then(run, run);
+    queue = result;
+    return result;
+  };
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const run = () => Promise.resolve(handle(message, sender.tab?.id));
     const result = message?.type === 'mp:from-page' ? enqueue(run) : run();
-    result.then(sendResponse, (error) => sendResponse({ error: String(error?.message ?? error) }));
+    result.then(sendResponse, (error: unknown) => sendResponse({ error: error instanceof Error ? error.message : String(error) }));
     return true;
   });
 
@@ -188,7 +197,7 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => void enqueue(() => failOrphanedSync(true)));
   void enqueue(() => failOrphanedSync(false));
 
-  browser.action.onClicked.addListener(openDashboard);
+  browser.action.onClicked.addListener(() => void openDashboard());
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void openDashboard();
   });
