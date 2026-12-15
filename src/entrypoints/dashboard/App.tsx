@@ -16,7 +16,7 @@ import type { AiSettings } from '@/lib/ai';
 import { db, getMeta, getSync, keepAiTags, setMeta, undoAiRun } from '@/lib/db';
 import type { AiRun } from '@/lib/db';
 import { MOD, MOD_K, formatForCopy } from '@/lib/format';
-import { requestSync, unbookmarkOnX } from '@/lib/messages';
+import { checkSync, requestSync, unbookmarkOnX } from '@/lib/messages';
 import { applyFilters, pickRediscover } from '@/lib/filter';
 import type { Filters, Period, Sort, View } from '@/lib/filter';
 import type { Bookmark, MediaKind, SyncState } from '@/lib/types';
@@ -117,6 +117,14 @@ export function App() {
     if (rediscover?.day === today()) return;
     void setMeta('rediscover', { day: today(), ids: pickRediscover(bookmarks, 3) });
   }, [rediscover, bookmarks]);
+
+  const syncing = sync.status === 'running';
+  useEffect(() => {
+    if (!syncing) return;
+    checkSync();
+    const timer = setInterval(checkSync, 30_000);
+    return () => clearInterval(timer);
+  }, [syncing]);
 
   const hasMore = results.length > visible;
   useEffect(() => {

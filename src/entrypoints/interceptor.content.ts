@@ -177,7 +177,7 @@ export default defineContentScript({
       post({ kind: 'sync-status', phase: 'need-foreground' });
       const startedAt = Date.now();
       if (!lastPageAt) await sleep(8000);
-      if (!lastPageAt) throw new Error("Couldn't read your bookmarks. Make sure you're logged in to X, then sync again.");
+      if (!lastPageAt) throw new Error("Couldn't find your bookmarks on X. Check that you're logged in. If you are, X may have changed its site and magpie needs an update.");
       lastPageAt = Date.now();
       while (Date.now() - lastPageAt < 10_000) {
         if (Date.now() - startedAt > 30 * 60_000) throw new Error('Reading your bookmarks took too long. Sync again to continue.');
