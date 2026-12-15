@@ -56,8 +56,30 @@ function unavailable(id: string, sortIndex: string | undefined, reason: string):
   };
 }
 
+function fromNewSite(result: Json): Json {
+  const { details, counts } = result;
+  const urls: Json[] = result.url_entities ?? [];
+  const media: Json[] = result.media_entities2 ?? [];
+  const listed = new Set(urls.map((u) => u.url));
+  const ownLinks = media.length > 0 || result.quoted_tweet_results;
+  return {
+    ...result,
+    legacy: {
+      full_text: ownLinks ? String(details.full_text ?? '').replaceAll(/https:\/\/t\.co\/\w+/g, (url) => (listed.has(url) ? url : '')) : details.full_text,
+      created_at: details.created_at_ms ? new Date(Number(details.created_at_ms)).toISOString() : '',
+      entities: { urls, media },
+      favorite_count: counts?.favorite_count,
+      retweet_count: counts?.retweet_count,
+      reply_count: counts?.reply_count,
+      in_reply_to_status_id_str: result.reply_to_results?.rest_id,
+    },
+    quoted_status_result: result.quoted_tweet_results,
+  };
+}
+
 function unwrap(result: Json): Json {
-  return result?.__typename === 'TweetWithVisibilityResults' ? result.tweet : result;
+  const post = result?.__typename === 'TweetWithVisibilityResults' ? result.tweet : result;
+  return post?.details ? fromNewSite(post) : post;
 }
 
 function tweetText(result: Json) {
@@ -80,8 +102,9 @@ function parseTweet(entryId: string, sortIndex: string | undefined, raw: Json): 
   const id = entryId.replace(/^tweet-/, '');
   const result = unwrap(raw);
   if (!result) return unavailable(id, sortIndex, 'This post is no longer available');
+  if (result.__typename === 'Tweet' && typeof result.legacy?.full_text !== 'string') throw new Error("X sent a post in a format magpie can't read");
   if (!result.legacy) {
-    const reason = result.tombstone?.text?.text ?? result.reason ?? 'This post is unavailable';
+    const reason = result.tombstone?.text?.text ?? result.message ?? result.reason ?? 'This post is unavailable';
     return unavailable(id, sortIndex, String(reason));
   }
 
@@ -147,9 +170,9 @@ export function parseTimeline(json: Json): TimelinePage {
   for (const instruction of instructions) {
     const entries: Json[] = instruction.entries ?? (instruction.entry ? [instruction.entry] : []);
     for (const entry of entries) {
-      const entryId: string = entry.entryId ?? '';
+      const entryId: string = entry.entryId ?? entry.entry_id ?? '';
       if (entryId.startsWith('tweet-')) {
-        bookmarks.push(parseTweet(entryId, entry.sortIndex, entry.content?.itemContent?.tweet_results?.result));
+        bookmarks.push(parseTweet(entryId, entry.sortIndex ?? entry.sort_index, entry.content?.itemContent?.tweet_results?.result));
       } else if (entryId.startsWith('cursor-bottom')) {
         cursor = entry.content?.value;
       }
@@ -164,4 +187,8 @@ export function parseFolders(json: Json): Folder[] {
   return (slice?.items ?? [])
     .filter((item: Json) => item?.id && item?.name)
     .map((item: Json) => ({ id: String(item.id), name: String(item.name) }));
+}
+
+export function nextFolderPage(json: Json): string | undefined {
+  return findKey(json?.data, 'bookmark_collections_slice')?.slice_info?.next_cursor ?? undefined;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { applyFilters, parseQuery, pickRediscover } from '../src/lib/filter';
 import type { Filters } from '../src/lib/filter';
-import { bookmarkedAtFromSortIndex, parseFolders, parseTimeline } from '../src/lib/parse';
+import { bookmarkedAtFromSortIndex, nextFolderPage, parseFolders, parseTimeline } from '../src/lib/parse';
 import { formatForCopy } from '../src/lib/format';
 import type { Bookmark } from '../src/lib/types';
 
@@ -173,5 +173,61 @@ describe('copy', () => {
     expect(formatForCopy(post)).toBe(
       ['Ana Dev (@ana) · Oct 3, 2026', 'Partial indexes are underrated', 'Quoting @bob:\nIndexes?', 'https://pbs.twimg.com/m.jpg', 'https://x.com/ana/status/42'].join('\n\n'),
     );
+  });
+});
+
+const newPost = (id: string, extra: object = {}) => ({
+  __typename: 'Tweet',
+  rest_id: id,
+  core: { user_results: { result: { __typename: 'User', rest_id: '9', core: { screen_name: 'Ana', name: 'Ana Dev' }, avatar: { image_url: 'https://pbs.twimg.com/a.jpg' } } } },
+  counts: { favorite_count: 42, retweet_count: 3, reply_count: 1 },
+  details: { created_at_ms: 1_539_202_764_000, full_text: 'Postgres indexing tips &amp; tricks https://t.co/abc https://t.co/img' },
+  legacy: { lang: 'en', entities: { urls: [{ expanded_url: 'https://www.example.com/post' }] } },
+  url_entities: [{ url: 'https://t.co/abc', expanded_url: 'https://www.example.com/post', display_url: 'example.com/post' }],
+  media_entities2: [{ type: 'photo', media_url_https: 'https://pbs.twimg.com/m.jpg', original_info: { width: 10, height: 20 } }],
+  views: { count: '1200' },
+  ...extra,
+});
+
+const newEntry = (id: string, result: object | null) => ({
+  entry_id: `tweet-${id}`,
+  sort_index: sortIndex,
+  content: { __typename: 'TimelineTimelineItem', itemContent: { __typename: 'TimelineTweet', tweet_results: { rest_id: id, result } } },
+});
+
+describe("X's new site", () => {
+  test('reads the same post the same way as the old site', () => {
+    const cursor = { entry_id: 'cursor-bottom-1', sort_index: '1', content: { __typename: 'TimelineTimelineCursor', cursor_type: 'Bottom', value: 'NEXT' } };
+    const page = parseTimeline(timeline([newEntry('1', newPost('1')), cursor]));
+    const [old] = parseTimeline(timeline([tweet('1')])).bookmarks;
+    const [post] = page.bookmarks;
+    expect(page.cursor).toBe('NEXT');
+    expect(post?.text).toBe('Postgres indexing tips & tricks https://www.example.com/post');
+    expect(post?.bookmarkedAt).toBe(savedAt);
+    expect({ ...post, media: undefined }).toEqual({ ...old, media: undefined });
+    expect(post?.media).toEqual([{ type: 'photo', thumb: 'https://pbs.twimg.com/m.jpg', videoUrl: undefined, width: 10, height: 20 }]);
+  });
+
+  test('reads long posts, quotes, replies and limited-visibility posts', () => {
+    const result = newPost('1', {
+      note_tweet: { note_tweet_results: { result: { text: 'The long version', entity_set: { urls: [] } } } },
+      quoted_tweet_results: { result: newPost('2', { details: { full_text: 'Quoted' }, media_entities2: [], url_entities: [] }) },
+      reply_to_results: { rest_id: '7' },
+    });
+    const [post] = parseTimeline(timeline([newEntry('1', { __typename: 'TweetWithVisibilityResults', tweet: result })])).bookmarks;
+    expect(post).toMatchObject({ text: 'The long version', quoted: { handle: 'Ana', text: 'Quoted' }, isReply: true, unavailable: false });
+  });
+
+  test('marks missing posts as unavailable, but stops on a format it does not know', () => {
+    const page = parseTimeline(timeline([newEntry('1', null), newEntry('2', { __typename: 'TweetUnavailable', message: 'Gone' })]));
+    expect(page.bookmarks.map((b) => [b.id, b.unavailable])).toEqual([['1', true], ['2', true]]);
+    expect(() => parseTimeline(timeline([newEntry('3', { __typename: 'Tweet', rest_id: '3' })]))).toThrow();
+  });
+
+  test('reads folders and the next page of them', () => {
+    const json = { data: { viewer_v2: { user_results: { result: { bookmark_collections_slice: { items: [{ id: '5', name: 'Work' }], slice_info: { next_cursor: 'MORE' } } } } } } };
+    expect(parseFolders(json)).toEqual([{ id: '5', name: 'Work' }]);
+    expect(nextFolderPage(json)).toBe('MORE');
+    expect(nextFolderPage({ data: {} })).toBeUndefined();
   });
 });

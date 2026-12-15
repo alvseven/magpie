@@ -2,6 +2,7 @@ import { applyFolderSnapshot, db, getMeta, getSync, markMissingAsGone, setMeta, 
 import type { PageMessage, SyncState, XApiInfo } from '@/lib/types';
 
 const BOOKMARKS_URL = 'https://x.com/i/bookmarks';
+const STALLED_AFTER = 5 * 60_000;
 
 export default defineBackground(() => {
   const helloWaiters = new Map<number, () => void>();
@@ -73,6 +74,12 @@ export default defineBackground(() => {
     if (!alive) await finishSync({ ...sync, tabId: force ? undefined : sync.tabId }, 'The sync was interrupted. Sync again to continue.');
   }
 
+  async function stopStalledSync() {
+    const sync = await getSync();
+    if (sync.status !== 'running' || Date.now() - (sync.activeAt ?? sync.startedAt ?? 0) < STALLED_AFTER) return;
+    await finishSync(sync, 'X stopped responding, so the sync was stopped. Sync again to continue.');
+  }
+
   async function finishSync(state: SyncState, error?: string) {
     const count = state.startedAt ? await db.bookmarks.where('lastSeenAt').aboveOrEqual(state.startedAt).count() : 0;
     if (!error && !state.unconfirmed && count > 0 && state.startedAt) await markMissingAsGone(state.startedAt);
@@ -86,8 +93,12 @@ export default defineBackground(() => {
   }
 
   async function fromPage(message: PageMessage, tabId?: number) {
-    const sync = await getSync();
+    let sync = await getSync();
     const isSyncTab = sync.status === 'running' && tabId !== undefined && tabId === sync.tabId;
+    if (isSyncTab) {
+      sync = { ...sync, activeAt: Date.now() };
+      await setSync(sync);
+    }
 
     if (message.kind === 'page') {
       await upsertBookmarks(message.bookmarks, message.folderId);
@@ -168,6 +179,7 @@ export default defineBackground(() => {
     }
     if (message?.type === 'mp:from-page') return fromPage(message.payload, tabId);
     if (message?.type === 'mp:start-sync') return void startSync();
+    if (message?.type === 'mp:check-sync') return enqueue(stopStalledSync);
     if (message?.type === 'mp:unbookmark') return unbookmark(message.ids);
   }
 

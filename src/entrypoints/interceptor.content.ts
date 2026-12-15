@@ -1,4 +1,4 @@
-import { parseFolders, parseTimeline } from '@/lib/parse';
+import { nextFolderPage, parseFolders, parseTimeline } from '@/lib/parse';
 import { BRIDGE_SOURCE, PAGE_SOURCE } from '@/lib/types';
 import type { BridgeCommand, PageMessage, TimelinePage } from '@/lib/types';
 
@@ -7,8 +7,15 @@ interface Template {
   headers: Record<string, string>;
 }
 
-const OPS = /\/i\/api\/graphql\/([^/?]+)\/(Bookmarks|BookmarkFolderTimeline|BookmarkFoldersSlice|DeleteBookmark)(?:\?|$)/;
-const FALLBACK_DELETE_ID = 'Wlmlj2-xzyS1GN3a6cj-mQ';
+const OPS = /\/graphql\/([^/?]+)\/(Bookmarks|BookmarkTimeline|BookmarkFolderTimeline|bookmarkCollectionQuery|BookmarkFoldersSlice|bookmarkFolderPagesQuery|DeleteBookmark|BookmarkDelete)(?:\?|$)/;
+const NEW_API = 'https://api.x.com/graphql';
+const FALLBACK_IDS = new Map([
+  ['DeleteBookmark', 'Wlmlj2-xzyS1GN3a6cj-mQ'],
+  ['BookmarkDelete', 'jTTS9lZmxUq-eYwmY8pHiA'],
+  ['BookmarkTimeline', 'uYKnEAcymStYOTlLy6La-A'],
+  ['bookmarkCollectionQuery', 'ngYF_xMwF3T732LyVlcblQ'],
+  ['bookmarkFolderPagesQuery', '-9h_-Q7-Fj-JJQzwHhFDQQ'],
+]);
 
 export default defineContentScript({
   matches: ['https://x.com/*'],
@@ -33,6 +40,9 @@ export default defineContentScript({
       const [, queryId, op] = OPS.exec(url) ?? [];
       return queryId && op ? { queryId, op } : null;
     };
+    const isApi = (url: string) => url.includes('/i/api/') || url.startsWith('https://api.x.com/');
+    const isNewSite = () => Boolean(document.querySelector('script[src*="/x-web/"], link[href*="/x-web/"]'));
+    const idOf = (op: string) => queryIds[op] ?? FALLBACK_IDS.get(op);
     const variablesOf = (url: string) => {
       try {
         return JSON.parse(new URL(url, location.origin).searchParams.get('variables') ?? '{}');
@@ -47,18 +57,20 @@ export default defineContentScript({
         post({ kind: 'api', api: { queryIds: { [op]: queryId } } });
       }
       if (request.headers.authorization) authorization = request.headers.authorization;
-      if (op === 'Bookmarks') {
+      if (op === 'Bookmarks' || op === 'BookmarkTimeline') {
         template = { url: request.url, headers: request.headers };
         lastPageAt = Date.now();
         post({ kind: 'page', bookmarks: parseTimeline(json).bookmarks });
-      } else if (op === 'BookmarkFolderTimeline') {
+      } else if (op === 'BookmarkFolderTimeline' || op === 'bookmarkCollectionQuery') {
         folderTemplate = { url: request.url, headers: request.headers };
-        const folderId = variablesOf(request.url).bookmark_collection_id;
+        const variables = variablesOf(request.url);
+        const folderId = variables.bookmark_collection_id ?? variables.bookmarkCollectionId;
         if (folderId) post({ kind: 'page', bookmarks: parseTimeline(json).bookmarks, folderId: String(folderId) });
-      } else if (op === 'BookmarkFoldersSlice') {
+      } else if (op === 'BookmarkFoldersSlice' || op === 'bookmarkFolderPagesQuery') {
         post({ kind: 'folders', folders: parseFolders(json), append: Boolean(variablesOf(request.url).cursor) });
-      } else if (op === 'DeleteBookmark') {
-        const id = JSON.parse(request.body ?? '{}')?.variables?.tweet_id;
+      } else if (op === 'DeleteBookmark' || op === 'BookmarkDelete') {
+        const variables = JSON.parse(request.body ?? '{}')?.variables;
+        const id = variables?.tweet_id ?? variables?.tweetId;
         if (id && !(json as { errors?: unknown[] })?.errors?.length) post({ kind: 'removed', ids: [String(id)] });
       }
     }
@@ -75,7 +87,7 @@ export default defineContentScript({
     xhr.setRequestHeader = function (name, value) {
       const request = requests.get(this);
       if (request) request.headers[name.toLowerCase()] = value;
-      if (name.toLowerCase() === 'authorization' && request?.url.includes('/i/api/')) authorization = value;
+      if (name.toLowerCase() === 'authorization' && request && isApi(request.url)) authorization = value;
       return setRequestHeader.call(this, name, value);
     };
 
@@ -101,7 +113,7 @@ export default defineContentScript({
       const response = await origFetch(input, init);
       try {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        if (url.includes('/i/api/')) {
+        if (isApi(url)) {
           const sent = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization');
           if (sent) authorization = sent;
         }
@@ -125,6 +137,12 @@ export default defineContentScript({
     };
 
     const csrf = () => /(?:^|; )ct0=([^;]+)/.exec(document.cookie)?.[1] ?? '';
+
+    function buildTemplate(op: string, variables: Record<string, unknown>): Template | null {
+      if (!authorization || !isNewSite()) return null;
+      const url = `${NEW_API}/${idOf(op)}/${op}?variables=${encodeURIComponent(JSON.stringify(variables))}`;
+      return { url, headers: { authorization, 'x-twitter-auth-type': 'OAuth2Session' } };
+    }
 
     async function request(base: Template, vars: Record<string, unknown>): Promise<unknown> {
       const url = new URL(base.url, location.origin);
@@ -157,7 +175,10 @@ export default defineContentScript({
       for (;;) {
         let page: TimelinePage;
         try {
-          page = parseTimeline(await request(base, count ? { ...vars, cursor, count } : { ...vars, cursor }));
+          const json = await request(base, count ? { ...vars, cursor, count } : { ...vars, cursor });
+          page = parseTimeline(json);
+          const problem = (json as { errors?: { message?: string }[] }).errors?.[0];
+          if (problem && !page.bookmarks.length) throw new Error(`X couldn't load your bookmarks${problem.message ? ` (${problem.message.slice(0, 160)})` : ''}`);
         } catch (error) {
           if (count && !cursor) {
             count = undefined;
@@ -176,8 +197,20 @@ export default defineContentScript({
     async function scrollSync() {
       post({ kind: 'sync-status', phase: 'need-foreground' });
       const startedAt = Date.now();
-      if (!lastPageAt) await sleep(8000);
-      if (!lastPageAt) throw new Error("Couldn't read your bookmarks. Make sure you're logged in to X, then sync again.");
+      if (isNewSite()) {
+        const askedAt = Date.now();
+        while (lastPageAt < askedAt && Date.now() - askedAt < 12_000) {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          await sleep(500);
+        }
+        if (template && lastPageAt >= askedAt) {
+          await paginate(template, {});
+          return;
+        }
+      } else if (!lastPageAt) {
+        await sleep(8000);
+      }
+      if (!lastPageAt) throw new Error("Couldn't find your bookmarks on X. Check that you're logged in. If you are, X may have changed its site and magpie needs an update.");
       lastPageAt = Date.now();
       while (Date.now() - lastPageAt < 10_000) {
         if (Date.now() - startedAt > 30 * 60_000) throw new Error('Reading your bookmarks took too long. Sync again to continue.');
@@ -187,21 +220,45 @@ export default defineContentScript({
     }
 
     async function syncBookmarks() {
-      for (let waited = 0; !template && waited < 20_000; waited += 250) await sleep(250);
-      if (!template) return scrollSync();
+      let base = template;
+      for (let waited = 0; !base && waited < 20_000; waited += 250) {
+        await sleep(250);
+        base = template ?? buildTemplate('BookmarkTimeline', { count: 20 });
+      }
+      if (!base) return scrollSync();
       try {
-        await paginate(template, {});
+        await paginate(base, {});
       } catch (error) {
         if (!(error as { firstPage?: boolean }).firstPage) throw error;
         await scrollSync();
       }
     }
 
+    async function readFolderList() {
+      const base = buildTemplate('bookmarkFolderPagesQuery', {});
+      if (!base) return;
+      let cursor: string | undefined;
+      for (let page = 0; page < 50; page++) {
+        const json = await request(base, { cursor });
+        const folders = parseFolders(json);
+        if (!folders.length) return;
+        post({ kind: 'folders', folders, append: page > 0 });
+        const next = nextFolderPage(json);
+        if (!next || next === cursor) return;
+        cursor = next;
+      }
+    }
+
     async function syncFolders(folderIds: string[]) {
-      for (let waited = 0; !folderTemplate && waited < 20_000; waited += 250) await sleep(250);
-      if (!folderTemplate) throw new Error("X didn't load the folder page");
+      let base = folderTemplate;
+      for (let waited = 0; !base && waited < 20_000; waited += 250) {
+        await sleep(250);
+        base = folderTemplate ?? buildTemplate('bookmarkCollectionQuery', { count: 20 });
+      }
+      if (!base) throw new Error("X didn't load the folder page");
+      const key = base.url.includes('/bookmarkCollectionQuery') ? 'bookmarkCollectionId' : 'bookmark_collection_id';
       for (const folderId of folderIds) {
-        const ids = await paginate(folderTemplate, { bookmark_collection_id: folderId }, folderId);
+        const ids = await paginate(base, { [key]: folderId }, folderId);
         post({ kind: 'folder-snapshot', folderId, ids });
       }
     }
@@ -212,6 +269,7 @@ export default defineContentScript({
       try {
         if (phase === 'main') {
           await syncBookmarks();
+          await readFolderList().catch(() => {});
           post({ kind: 'sync-status', phase: 'main-done' });
         } else {
           await syncFolders(folderIds).catch((error: unknown) => {
@@ -226,8 +284,8 @@ export default defineContentScript({
       }
     }
 
-    async function findDeleteId() {
-      if (queryIds.DeleteBookmark || bundlesScanned) return;
+    async function findDeleteId(op: string) {
+      if (queryIds[op] || bundlesScanned) return;
       const bundles = performance
         .getEntriesByType('resource')
         .map((entry) => entry.name)
@@ -235,12 +293,12 @@ export default defineContentScript({
       if (!bundles.length) return;
       bundlesScanned = true;
       for (const bundle of bundles) {
-        if (queryIds.DeleteBookmark) return;
+        if (queryIds[op]) return;
         try {
           const source = await (await origFetch(bundle)).text();
-          const match = /queryId:"([^"]+)",operationName:"DeleteBookmark"/.exec(source);
-          const id = match?.[1];
-          if (id) queryIds.DeleteBookmark = id;
+          const match = /queryId:"([^"]+)",operationName:"DeleteBookmark"|id:`([^`]+)`,metadata:\{\},name:`BookmarkDelete`/.exec(source);
+          const id = match?.[1] ?? match?.[2];
+          if (id) queryIds[op] = id;
         } catch {
           // this bundle couldn't be read; the next one may have it
         }
@@ -248,8 +306,10 @@ export default defineContentScript({
     }
 
     async function unbookmark(reqId: string, ids: string[]) {
-      await findDeleteId();
-      const queryId = queryIds.DeleteBookmark ?? FALLBACK_DELETE_ID;
+      const newSite = isNewSite();
+      const op = newSite ? 'BookmarkDelete' : 'DeleteBookmark';
+      await findDeleteId(op);
+      const queryId = idOf(op);
       for (let waited = 0; !authorization && waited < 10_000; waited += 250) await sleep(250);
       if (!authorization) {
         post({ kind: 'result', reqId, ok: [], failed: ids });
@@ -259,17 +319,16 @@ export default defineContentScript({
       const failed: string[] = [];
       for (const id of ids) {
         try {
-          const response = await origFetch(`/i/api/graphql/${queryId}/DeleteBookmark`, {
+          const response = await origFetch(`${newSite ? NEW_API : '/i/api/graphql'}/${queryId}/${op}`, {
             method: 'POST',
             credentials: 'include',
             headers: {
               authorization,
               'x-csrf-token': csrf(),
               'x-twitter-auth-type': 'OAuth2Session',
-              'x-twitter-active-user': 'yes',
               'content-type': 'application/json',
             },
-            body: JSON.stringify({ variables: { tweet_id: id }, queryId }),
+            body: JSON.stringify({ variables: newSite ? { tweetId: id } : { tweet_id: id }, queryId }),
           });
           const json = await response.json().catch(() => null);
           (response.ok && !json?.errors?.length ? ok : failed).push(id);

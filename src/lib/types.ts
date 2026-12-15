@@ -62,6 +62,7 @@ export interface Tag {
 export interface SyncState {
   status: 'idle' | 'running' | 'error';
   startedAt?: number;
+  activeAt?: number;
   finishedAt?: number;
   count?: number;
   tabId?: number;
