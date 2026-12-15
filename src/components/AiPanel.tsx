@@ -14,6 +14,7 @@ interface Props {
   tags: Tag[];
   onReview: () => void;
   onClose: () => void;
+  setupOnly?: boolean;
 }
 
 interface Progress {
@@ -29,7 +30,7 @@ const field = 'h-8 w-full rounded-md border border-line bg-surface px-2 outline-
 const quiet = 'press h-8 rounded-md border border-line px-3 hover:bg-raised disabled:opacity-60';
 const solid = 'press h-8 rounded-md bg-solid px-3 font-medium text-on-solid disabled:opacity-60';
 
-export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview, onClose }: Props) {
+export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview, onClose, setupOnly }: Props) {
   const [editing, setEditing] = useState(!settings);
   const [provider, setProvider] = useState<Provider>(settings?.provider ?? 'anthropic');
   const [key, setKey] = useState('');
@@ -77,6 +78,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
       if (!found.length) throw new AiError('That key works, but it has no model magpie can use.');
       const sameProvider = settings?.provider === provider;
       await setMeta('ai', { provider, apiKey, model: pickModel(found, provider, sameProvider ? settings.model : undefined), allowNew: settings?.allowNew ?? false });
+      if (setupOnly) return onClose();
       setModels(found);
       setKey('');
       setEditing(false);
@@ -130,7 +132,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
   };
 
   const turnOff = async () => {
-    if (!confirm('Remove your API key and turn AI tagging off? Tags already applied are kept.')) return;
+    if (!confirm('Remove your API key and turn AI off? Tags already applied are kept.')) return;
     await db.meta.delete('ai');
     setModels([]);
     setEditing(true);
@@ -138,10 +140,10 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 pt-[12vh]" onMouseDown={close}>
-      <div role="dialog" aria-label="AI tagging" onMouseDown={(e) => e.stopPropagation()} className="w-[480px] max-w-[92vw] overflow-hidden rounded-xl bg-overlay shadow-pop">
+      <div role="dialog" aria-label={editing || !settings ? 'Connect AI' : 'AI tagging'} onMouseDown={(e) => e.stopPropagation()} className="w-[480px] max-w-[92vw] overflow-hidden rounded-xl bg-overlay shadow-pop">
         <header className="flex h-12 items-center gap-2.5 border-b border-line px-4">
           <SparkleIcon className="text-accent" />
-          <span className="flex-1 font-semibold">AI tagging</span>
+          <span className="flex-1 font-semibold">{editing || !settings ? 'Connect AI' : 'AI tagging'}</span>
           <button type="button" onClick={close} aria-label="Close" className="press grid size-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><CloseIcon /></button>
         </header>
 
@@ -154,7 +156,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
             }}
           >
             <p className="leading-5 text-muted">
-              Optional, and off until you add a key. When you run it, magpie sends the text of your untagged posts (author, text, quoted post and link domains) and your tag names, with a few posts you already tagged as examples, to the AI provider you choose, using your own API key. Text only for now: images are not sent.
+              Optional, and off until you add a key. AI tagging sends the text of your untagged posts, your tag names and a few posts you already tagged as examples. Ask AI sends your question, your tag names and the posts that match it. Both go straight to the AI provider you choose, only when you use them. Text only for now: images are not sent.
             </p>
             <p className="leading-5 text-muted">
               Your key is saved in this browser only, without encryption, so anyone who can use this computer could read it. Use a key made just for magpie, so you can revoke it at any time.

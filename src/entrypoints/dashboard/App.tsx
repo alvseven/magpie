@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { AiPanel } from '@/components/AiPanel';
+import { Ask } from '@/components/Ask';
 import { Palette } from '@/components/Palette';
 import type { Command } from '@/components/Palette';
 import { PaneHeader, PostText, Preview } from '@/components/Preview';
@@ -20,6 +21,7 @@ import { requestSync, unbookmarkOnX } from '@/lib/messages';
 import { applyFilters, pickRediscover } from '@/lib/filter';
 import type { Filters, Period, Sort, View } from '@/lib/filter';
 import type { Bookmark, MediaKind, SyncState } from '@/lib/types';
+import { useAsk } from '@/lib/useAsk';
 
 interface Rediscover {
   day: string;
@@ -49,7 +51,9 @@ export function App() {
   const [visible, setVisible] = useState(PAGE);
   const [palette, setPalette] = useState(false);
   const [triage, setTriage] = useState(false);
-  const [aiPanel, setAiPanel] = useState(false);
+  const [aiPanel, setAiPanel] = useState<'tag' | 'setup' | null>(null);
+  const [draft, setDraft] = useState('');
+  const { state: asked, start: startAsk, stop: stopAsk } = useAsk();
   const [notice, setNotice] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -59,7 +63,11 @@ export function App() {
 
   const all = useMemo(() => bookmarks ?? [], [bookmarks]);
   const byId = useMemo(() => new Map(all.map((b) => [b.id, b])), [all]);
-  const results = useMemo(() => applyFilters(all, filters), [all, filters]);
+  const asking = filters.view.type === 'ask';
+  const results = useMemo(
+    () => (asking ? (asked.answer?.ids ?? []).flatMap((id) => byId.get(id) ?? []) : applyFilters(all, filters)),
+    [all, filters, asking, asked.answer, byId],
+  );
 
   const { counts, authors } = useMemo(() => {
     const c: Counts = { all: 0, untagged: 0, ai: 0, unavailable: 0, folders: new Map(), tags: new Map() };
@@ -194,8 +202,13 @@ export function App() {
     setSelected(new Set());
     setActiveId(id);
   }, []);
+  const askAi = useCallback((question: string) => {
+    goTo({ type: 'ask' });
+    setDraft(question);
+    setActiveId(null);
+    if (ai) void startAsk(ai, question, all, tags.map((t) => t.name));
+  }, [ai, all, tags, goTo, startAsk]);
   const search = useCallback((query: string) => update({ view: { type: 'all' }, ...DEFAULTS, query }), [update]);
-
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -250,7 +263,8 @@ export function App() {
     return [
       { id: 'sync', section: 'Actions', label: 'Sync from X', icon: <SyncIcon />, run: startSync },
       { id: 'triage', section: 'Actions', label: 'Triage inbox', icon: <BoltIcon />, hint: `${counts.untagged} untagged`, run: () => setTriage(true) },
-      { id: 'ai', section: 'Actions', label: 'AI tagging', icon: <SparkleIcon />, run: () => setAiPanel(true) },
+      { id: 'ai', section: 'Actions', label: 'AI tagging', icon: <SparkleIcon />, run: () => setAiPanel('tag') },
+      { id: 'ask-ai', section: 'Actions', label: 'Ask AI about your bookmarks', icon: <SparkleIcon />, run: () => goTo({ type: 'ask' }) },
       go('All bookmarks', <BookmarkIcon />, { type: 'all' }),
       go('Inbox', <InboxIcon />, { type: 'untagged' }),
       ...(counts.ai ? [go('Tagged by AI', <SparkleIcon />, { type: 'ai' })] : []),
@@ -305,20 +319,20 @@ export function App() {
         ? view.id
         : view.type === 'author'
           ? `@${view.id}`
-          : { all: 'All bookmarks', untagged: 'Inbox', ai: 'Tagged by AI', unavailable: 'Unavailable' }[view.type];
+          : { all: 'All bookmarks', untagged: 'Inbox', ai: 'Tagged by AI', ask: 'Ask AI', unavailable: 'Unavailable' }[view.type];
   const emptyCopy = filtered
     ? 'No bookmarks match these filters.'
     : { untagged: 'Inbox zero. Every bookmark has a tag.', ai: 'No AI tags waiting for review.', unavailable: 'Nothing is unavailable. Deleted posts and suspended accounts show up here after a sync.' }[view.type as string] ?? 'Nothing here yet.';
 
   return (
     <div className="grid h-full grid-cols-[224px_minmax(0,1fr)_clamp(320px,28vw,400px)] grid-rows-[minmax(0,1fr)]">
-      <Sidebar view={view} onView={goTo} counts={counts} folders={folders} tags={tags} authors={authors} sync={sync} onSync={startSync} onPalette={() => setPalette(true)} onTriage={() => setTriage(true)} onAi={() => setAiPanel(true)} />
+      <Sidebar view={view} onView={goTo} counts={counts} folders={folders} tags={tags} authors={authors} sync={sync} onSync={startSync} onPalette={() => setPalette(true)} onTriage={() => setTriage(true)} onAi={() => setAiPanel('tag')} />
 
       <main className="flex min-h-0 min-w-0 flex-col bg-surface">
-        <header className="shrink-0 border-b border-line">
+        <header className={`shrink-0 ${asking ? '' : 'border-b border-line'}`}>
           <div className="flex h-14 items-center gap-2 px-4">
             <h1 className="truncate text-[15px] font-semibold tracking-[-0.01em]">{title}</h1>
-            <span className="text-muted">{loading ? '' : results.length}</span>
+            <span className="text-muted">{loading || asking ? '' : results.length}</span>
             <span className="flex-1" />
             {view.type === 'ai' && results.length > 0 && (
               <>
@@ -344,7 +358,7 @@ export function App() {
               <span data-hidden={allSelected ? undefined : ''}>Deselect all</span>
             </button>
           </div>
-          <div className="flex h-10 items-start gap-2 px-4">
+          {!asking && <div className="flex h-10 items-start gap-2 px-4">
             <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-line px-2 focus-within:border-accent">
               <SearchIcon width={13} height={13} className="shrink-0 text-faint" />
               <input
@@ -367,8 +381,9 @@ export function App() {
             <Menu label="Show" value={filters.kind} options={KINDS} defaultValue="all" onChange={(kind) => update({ kind })} />
             <Menu label="Posted" value={filters.period} options={PERIODS} defaultValue="any" onChange={(period) => update({ period })} />
             <Menu label="Sort" value={filters.sort} options={SORTS} onChange={(sort) => update({ sort })} />
-          </div>
+          </div>}
         </header>
+        {asking && <Ask settings={ai} state={asked} draft={draft} inputRef={searchRef} onDraft={setDraft} onAsk={askAi} onStop={stopAsk} onOpen={openPost} onSetup={() => setAiPanel('setup')} />}
 
         <div ref={listRef} role="listbox" aria-label="Bookmarks" className="scroll-stable min-h-0 flex-1">
           {loading && Array.from({ length: 14 }, (_, i) => <SkeletonRow key={i} />)}
@@ -376,7 +391,7 @@ export function App() {
             <Row key={b.id} bookmark={b} active={b.id === activeId} selected={selected.has(b.id)} selecting={selected.size > 0} showLikes={filters.sort === 'likes'} onOpen={open} />
           ))}
           {results.length > visible && <div ref={sentinelRef} className="h-px" />}
-          {!loading && !results.length && (
+          {!loading && !asking && !results.length && (
             <div className="mx-auto max-w-xs px-6 py-24 text-center">
               <p className="text-muted">{emptyCopy}</p>
               {filtered && (
@@ -442,7 +457,7 @@ export function App() {
         )}
       </aside>
 
-      {palette && <Palette commands={commands} bookmarks={all} onSearch={search} onOpen={openPost} onClose={() => setPalette(false)} />}
+      {palette && <Palette commands={commands} bookmarks={all} onSearch={search} onAsk={askAi} onOpen={openPost} onClose={() => setPalette(false)} />}
       {triage && (
         <Triage
           bookmarks={all}
@@ -463,10 +478,11 @@ export function App() {
           bookmarks={all}
           tags={tags}
           onReview={() => {
-            setAiPanel(false);
+            setAiPanel(null);
             goTo({ type: 'ai' });
           }}
-          onClose={() => setAiPanel(false)}
+          onClose={() => setAiPanel(null)}
+          setupOnly={aiPanel === 'setup'}
         />
       )}
       {notice && <div role="status" className="fade fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-md bg-solid px-3 py-2 text-on-solid shadow-pop">{notice}</div>}

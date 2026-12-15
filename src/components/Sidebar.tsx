@@ -110,6 +110,14 @@ export function Sidebar({ view, onView, counts, folders, tags, authors, sync, on
           <span className="flex-1 text-left">Search</span>
           <span className="kbd">{MOD_K}</span>
         </button>
+        <button type="button"
+          onClick={() => onView({ type: 'ask' })}
+          aria-current={view.type === 'ask' ? 'page' : undefined}
+          className={`mt-1.5 flex h-7 w-full items-center gap-2 rounded-md px-2 ${view.type === 'ask' ? 'bg-shell-active text-shell-ink' : 'text-shell-muted hover:bg-shell-hover hover:text-shell-ink'}`}
+        >
+          <SparkleIcon width={13} height={13} />
+          <span className="flex-1 text-left">Ask AI</span>
+        </button>
       </div>
 
       <nav className="scroll-stable min-h-0 flex-1 space-y-5 pb-4 pl-2">
