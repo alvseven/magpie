@@ -91,6 +91,17 @@ bun run build      # production build in .output/chrome-mv3
 
 Built with [WXT](https://wxt.dev), React, Tailwind CSS and Dexie.
 
+### Secret scanning
+
+magpie is public, so a key that gets committed is exposed the moment it is pushed. A pre-commit hook scans what you staged with [gitleaks](https://github.com/gitleaks/gitleaks) and refuses the commit if it finds a secret. CI runs the same scan on every pull request.
+
+1. Install gitleaks: `brew install gitleaks` on macOS, or see its [install guide](https://github.com/gitleaks/gitleaks#installing).
+2. Run `bun install`. It points git at the hooks in `.githooks`. If you install with `--ignore-scripts`, or git already uses another hooks folder, do it by hand: `git config --local core.hooksPath .githooks`.
+
+The hook refuses the commit when it cannot find gitleaks. If that happens in a graphical git client, gitleaks is probably not on that client's `PATH`.
+
+If something is flagged that is not a secret, add `gitleaks:allow` as a comment on that line. For a finding in a commit that is already in the history, add its fingerprint (printed by the scan) to a `.gitleaksignore` file.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
