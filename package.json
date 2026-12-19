@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "bun test",
     "postinstall": "wxt prepare",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "bun scripts/install-hooks.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
