@@ -99,9 +99,11 @@ export function findPosts(bookmarks: Bookmark[], plan: Plan): Found {
   const matchers = [...new Set(plan.terms.map((t) => t.trim()))].flatMap((t) => matcher(t) ?? []);
   const newest = (x: Bookmark, y: Bookmark) => y.order - x.order;
   if (!matchers.length) {
-    const unlimited = !authors.length && Number.isNaN(after) && Number.isNaN(before);
+    // A question with no topic, person or period gives nothing to search for, so nothing is sent.
+    const aimless = !authors.length && Number.isNaN(after) && Number.isNaN(before);
+    if (aimless) return { posts: [], total: 0 };
     const recent = pool.sort(newest);
-    return { posts: fit(recent), total: unlimited ? Math.min(recent.length, MAX_POSTS) : recent.length };
+    return { posts: fit(recent), total: recent.length };
   }
 
   const entries = pool.map((bookmark) => ({
@@ -203,7 +205,7 @@ export async function ask(settings: AiSettings, question: string, bookmarks: Boo
   const raw = await complete(settings, PLAN_PROMPT, `Today: ${today}\nTags: ${tags.join(', ') || '(none)'}\n\nQuestion: ${question}`, PLAN_SCHEMA, signal);
   if (raw === null) throw new AiError('The AI declined this question. Try asking it another way.');
   const found = findPosts(bookmarks, readPlan(raw));
-  if (!found.posts.length) return { parts: [{ text: 'Nothing in your bookmarks matched that question. Try other words, or a wider time range.' }], ids: [], read: 0 };
+  if (!found.posts.length) return { parts: [{ text: 'Nothing in your bookmarks matched that question. Try naming a topic, a person or a time range.' }], ids: [], read: 0 };
   onRead(found.posts.length);
   const reply = await complete(settings, ANSWER_PROMPT, toQuestion(question, found), ANSWER_SCHEMA, signal);
   if (reply === null) throw new AiError('The AI declined to answer from these posts. Try asking it another way.');

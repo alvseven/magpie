@@ -62,11 +62,23 @@ describe('finding posts for a question', () => {
     expect(ids(library, plan({ after: '2024-05-02', date: 'posted' }))).toEqual(['b']);
   });
 
-  test('without a topic, returns the newest posts, capped', () => {
+  test('with only a person or a period, returns the newest posts, capped', () => {
+    const library = Array.from({ length: 60 }, (_, i) => post(String(i), 'text', { order: i, authorHandle: 'writer', createdAt: Date.parse('2024-05-02T12:00:00') }));
+
+    const byPerson = findPosts(library, plan({ authors: ['writer'] }));
+    expect(byPerson.posts).toHaveLength(40);
+    expect(byPerson.posts[0]?.id).toBe('59');
+
+    const byPeriod = findPosts(library, plan({ after: '2024-05-01', date: 'posted' }));
+    expect(byPeriod.posts).toHaveLength(40);
+  });
+
+  test('without a topic, a person or a period, finds nothing', () => {
     const library = Array.from({ length: 60 }, (_, i) => post(String(i), 'text', { order: i }));
-    const found = findPosts(library, plan());
-    expect(found.posts).toHaveLength(40);
-    expect(found.posts[0]?.id).toBe('59');
+
+    expect(findPosts(library, plan())).toEqual({ posts: [], total: 0 });
+    expect(findPosts(library, plan({ terms: ['  ', '!!!'] }))).toEqual({ posts: [], total: 0 });
+    expect(findPosts(library, plan({ after: 'yesterday', before: 'soon' }))).toEqual({ posts: [], total: 0 });
   });
 
   test('skips posts removed from X and keeps long posts within the size limit', () => {
@@ -217,6 +229,17 @@ describe('what a question sends', () => {
 
     expect(sent).toHaveLength(1);
     expect(answer.read).toBe(0);
+  });
+
+  test('sends no posts for a question with no topic, person or period', async () => {
+    const sent = provider({ terms: [], authors: [], after: '', before: '' });
+
+    const answer = await ask(settings, 'hi', library(60, 'a private post'), [], new AbortController().signal, () => {});
+
+    expect(sent).toHaveLength(1);
+    expect(request(sent, 0).body).not.toContain('a private post');
+    expect(answer.read).toBe(0);
+    expect(answer.parts).toEqual([{ text: expect.stringContaining('a topic, a person or a time range') }]);
   });
 
   test('sends no posts once the question was stopped', async () => {

@@ -156,7 +156,7 @@ export function AiPanel({ settings, undoable, onUndo, bookmarks, tags, onReview,
             }}
           >
             <p className="leading-5 text-muted">
-              Optional, and off until you add a key. AI tagging sends the text of your untagged posts, your tag names and a few posts you already tagged as examples. Ask AI sends your question, your tag names and the posts that match it. This happens only when you run tagging, open triage or ask a question, and it goes straight to the AI provider you choose. Text only for now: images are not sent.
+              Optional, and off until you add a key. AI tagging sends the text of your untagged posts, your tag names and a few posts you already tagged as examples. Ask AI sends your question, your tag names and up to 40 posts that match it, with their authors, dates and tags. This happens only when you run tagging, open triage or ask a question, and it goes straight to the AI provider you choose. Text only for now: images are not sent.
             </p>
             <p className="leading-5 text-muted">
               Your key is saved in this browser only, without encryption, so anyone who can use this computer could read it. Use a key made just for magpie, so you can revoke it at any time.
