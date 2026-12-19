@@ -20,6 +20,7 @@
 - Tags: unlimited, several per post, applied one at a time or in bulk.
 - Triage mode: go through untagged bookmarks one at a time with the keyboard.
 - Optional AI tagging: with the user's own API key, sorts untagged bookmarks into the user's tags and suggests tags during triage. AI tags are marked and can be reviewed or undone.
+- Optional Ask AI: with the same key, the user asks a question in plain words and gets a short answer drawn from their own bookmarks, with the posts it came from. Questions and answers are not saved.
 - Copy one post or a selection as plain text.
 - Command palette (Cmd+K or Ctrl+K).
 - Browse bookmarks by author.
