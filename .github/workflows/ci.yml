@@ -53,4 +53,4 @@ jobs:
           echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
       - name: Scan every commit for secrets
-        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner'
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner'
