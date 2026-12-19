@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
-    "zip": "wxt zip",
+    "zip": "bun scripts/store-version.mjs && wxt zip",
+    "store:version": "bun scripts/store-version.mjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
