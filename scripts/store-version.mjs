@@ -45,33 +45,62 @@ const isNewer = (version, than) => {
   return false;
 };
 
-const attributes = (tag) => {
-  const found = new Map();
+// The answer is read strictly: nothing but plain elements with plain attributes. Comments, CDATA,
+// loose text, a repeated attribute or anything else the store does not send today is an answer
+// we do not understand, and an answer we do not understand must never count as a pass.
+const element = /<(\/?)([A-Za-z][\w.-]*)((?:\s+[A-Za-z_][\w.:-]*\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>\s*/y;
+const attribute = /([A-Za-z_][\w.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
-  for (const [, name, double, single] of tag.matchAll(/\s([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-    found.set(name, double ?? single);
+const elements = (xml) => {
+  const found = [];
+  const open = [];
+  element.lastIndex = xml.match(/^\s*(?:<\?xml[^<>]*\?>)?\s*/)[0].length;
+
+  while (element.lastIndex < xml.length) {
+    const tag = element.exec(xml);
+    if (tag === null) throw new Error('the answer was not in the expected format');
+
+    const [, closes, name, rest, empty] = tag;
+
+    if (closes === '/') {
+      if (rest !== '' || empty !== '' || open.pop() !== name) throw new Error('the answer was not in the expected format');
+    } else {
+      const attributes = new Map();
+
+      for (const [, key, double, single] of rest.matchAll(attribute)) {
+        if (attributes.has(key)) throw new Error('the answer repeated an attribute');
+        attributes.set(key, double ?? single);
+      }
+
+      found.push({ attributes, name, path: open.join('/') });
+      if (empty === '') open.push(name);
+    }
   }
+
+  if (open.length > 0 || found.length === 0) throw new Error('the answer was not in the expected format');
 
   return found;
 };
 
-// Anything other than one published version for this extension is an answer we do not
-// understand, and an answer we do not understand must never count as a pass.
 const publishedVersion = (xml) => {
-  const tags = (name) => xml.replaceAll(/<!--[\s\S]*?-->/g, '').match(new RegExp(`<${name}\\b[^>]*>`, 'g')) ?? [];
+  const all = elements(xml);
+  const named = (name) => all.filter((entry) => entry.name === name);
 
-  const apps = tags('app');
-  if (apps.length !== 1 || attributes(apps[0]).get('appid') !== extensionId) {
-    throw new Error('the answer was not about this extension');
+  const [app, ...otherApps] = named('app');
+  const isOurs = app?.path === 'gupdate' && app.attributes.get('appid') === extensionId;
+  if (!isOurs || otherApps.length > 0) throw new Error('the answer was not about this extension alone');
+  if (app.attributes.get('status') !== 'ok') throw new Error('the store reported a problem with this extension');
+
+  const checks = named('updatecheck');
+  if (checks.length !== 1 || checks[0].path !== 'gupdate/app') {
+    throw new Error('the answer did not have exactly one published version');
   }
 
-  const checks = tags('updatecheck');
-  if (checks.length !== 1) throw new Error(`the answer had ${checks.length} versions in it, not one`);
-
-  const check = attributes(checks[0]);
-  const version = check.get('version');
-  if (check.get('status') !== 'ok' || version === undefined) throw new Error('the answer had no published version');
-  if (!isVersion(version)) throw new Error(`the answer had a version Chrome does not accept, "${version}"`);
+  const version = checks[0].attributes.get('version');
+  if (checks[0].attributes.get('status') !== 'ok' || version === undefined) {
+    throw new Error('the answer had no published version');
+  }
+  if (!isVersion(version)) throw new Error('the answer had a version Chrome does not accept');
 
   return version;
 };

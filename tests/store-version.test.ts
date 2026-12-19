@@ -142,12 +142,51 @@ describe('store version check', () => {
     expect(result.output).toContain('already has 0.2.1');
   });
 
-  test('ignores an entry inside a comment', async () => {
-    const commented = answer(`<!-- ${entry('0.0.1')} -->${entry('0.2.1')}`);
-    const result = await check('0.2.1', storeWith(commented).url);
+  const id = 'cmpjnlgenjgmbodjohafgnppddpbhcja';
+  const low = '<updatecheck status="ok" version="0.0.1"/>';
 
-    expect(result.code).toBe(1);
-    expect(result.output).toContain('already has 0.2.1');
+  // The real service sends none of these. Each one hides a low version where a loose reader would find it.
+  test.each([
+    ['an entry inside a comment', answer(`<!-- ${low} -->${entry('0.2.1')}`)],
+    ['a comment that never closes', answer(`<!-- ${entry('0.2.1')}${low}`)],
+    ['an entry inside CDATA', answer(`<![CDATA[${low}]]>`)],
+    ['an entry outside the extension', `<gupdate><app appid="${id}" status="ok"/><other>${low}</other></gupdate>`],
+    ['an entry nested deeper', answer(`<other>${low}</other>`)],
+    ['an element whose name only starts like an entry', answer('<updatecheck-old status="ok" version="0.0.1"/>')],
+    ['an extension element with a longer name', `<gupdate><app-x appid="${id}" status="ok">${low}</app-x></gupdate>`],
+    ['the same attribute twice', answer('<updatecheck status="ok" version="0.2.1" version="0.0.1"/>')],
+    ['an attribute name outside plain letters', answer(`<updatecheck status="ok" version="0.2.1" nöte=" version='0.0.1' "/>`)],
+    ['an extension the store reports an error for', `<gupdate><app appid="${id}" status="error-unknownApplication">${low}</app></gupdate>`],
+    ['an entry with no version', answer('<updatecheck status="ok"/>')],
+    ['an element that is never closed', `<gupdate><app appid="${id}" status="ok">${low}`],
+    ['text after the answer', `${published('0.0.1')}<updatecheck status="ok" version="0.0.1"/>`],
+    ['text between the elements', answer(`${low} version="0.0.1"`)],
+  ])('does not pass on %s', async (_name, body) => {
+    const result = await check('0.2.1', storeWith(body).url);
+
+    expect(result.code).toBe(2);
+    expect(result.output).toContain('Could not read');
+  });
+
+  test('reads the real shape of the answer', async () => {
+    const real =
+      '<?xml version="1.0" encoding="UTF-8"?><gupdate xmlns="http://www.google.com/update2/response" protocol="2.0" server="prod">' +
+      `<daystart elapsed_days="7291" elapsed_seconds="68360"/><app appid="${id}" cohort="1::" cohortname="" status="ok">` +
+      '<updatecheck _esbAllowlist="false" codebase="https://example.invalid/X_0_2_1_0.crx" fp="1.6f3e" hash_sha256="6f3e" protected="0" size="485354" status="ok" version="0.2.1"/>' +
+      '</app></gupdate>\n';
+    const result = await check('0.2.2', storeWith(real).url);
+
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('has 0.2.1');
+  });
+
+  test('prints nothing taken from an answer it does not trust', async () => {
+    const forged = answer('<updatecheck status="ok" version="\u001B[2K It can be uploaded."/>');
+    const result = await check('0.2.2', storeWith(forged).url);
+
+    expect(result.code).toBe(2);
+    expect(result.output).not.toContain('It can be uploaded');
+    expect(result.output).not.toContain('\u001B');
   });
 
   test('reads single quotes and spaces around the equals sign', async () => {
