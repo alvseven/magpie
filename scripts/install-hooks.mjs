@@ -15,9 +15,9 @@ if (git('rev-parse', '--git-dir').ok) {
   if (current === '') {
     git('config', '--local', 'core.hooksPath', wanted);
   } else if (current !== wanted) {
-    console.warn(
+    process.stderr.write(
       `magpie: git already uses hooks from "${current}", so the secret scan hook was not installed.\n` +
-        `To use it, run: git config --local core.hooksPath ${wanted}`,
+        `To use it, run: git config --local core.hooksPath ${wanted}\n`,
     );
   }
 }
