@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The whole history, so every commit of a pull request is scanned.
+          # Full depth, so every commit of a pull request is scanned.
           fetch-depth: 0
           persist-credentials: false
       - name: Install gitleaks
@@ -53,4 +53,6 @@ jobs:
           echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
       - name: Scan every commit for secrets
-        run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner'
+        # Only the history of what was checked out. Without --log-opts gitleaks
+        # reads every branch, so a key on one branch would fail all the others.
+        run: '"$RUNNER_TEMP/gitleaks" git --log-opts=HEAD --redact --verbose --no-banner'
