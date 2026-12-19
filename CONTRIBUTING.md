@@ -33,6 +33,7 @@ A few things to keep in mind:
 - For anything larger than a fix, open an issue first so we can agree on the approach.
 - magpie stores everything locally. Changes that send user data anywhere will not be merged.
 - New parser or filter behaviour should come with a test in `tests/`.
+- Commits are scanned for secrets by a pre-commit hook, which needs gitleaks. See "Secret scanning" in the [README](README.md).
 
 ## Where things live
 
