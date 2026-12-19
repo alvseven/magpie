@@ -45,16 +45,25 @@ const isNewer = (version, than) => {
   return false;
 };
 
-// The answer is read strictly: nothing but plain elements with plain attributes. Comments, CDATA,
-// loose text, a repeated attribute or anything else the store does not send today is an answer
-// we do not understand, and an answer we do not understand must never count as a pass.
-const element = /<(\/?)([A-Za-z][\w.-]*)((?:\s+[A-Za-z_][\w.:-]*\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>\s*/y;
-const attribute = /([A-Za-z_][\w.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+// The answer is read strictly: one small `gupdate` element holding nothing but plain elements with
+// plain attributes. Comments, CDATA, loose text, a repeated attribute, another encoding or anything
+// else the store does not send today is an answer we do not understand, and an answer we do not
+// understand must never count as a pass. It is not a full XML reader, and is not meant to be one.
+const declaration = /^\uFEFF?(?:<\?xml version="1\.[01]"(?: encoding="(?:UTF-8|utf-8)")?(?: standalone="(?:yes|no)")?[ \t\r\n]*\?>)?[ \t\r\n]*/;
+const element =
+  /<(\/?)([A-Za-z][\w.-]*)((?:[ \t\r\n]+[A-Za-z_][\w.:-]*[ \t\r\n]*=[ \t\r\n]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\r\n]*(\/?)>[ \t\r\n]*/y;
+const attribute = /([A-Za-z_][\w.:-]*)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)')/g;
+
+// The real answer is about 1,000 characters and three elements deep.
+const largestAnswer = 20_000;
+const deepestAnswer = 8;
 
 const elements = (xml) => {
   const found = [];
   const open = [];
-  element.lastIndex = xml.match(/^\s*(?:<\?xml[^<>]*\?>)?\s*/)[0].length;
+  if (xml.length > largestAnswer) throw new Error('the answer was far larger than expected');
+
+  element.lastIndex = xml.match(declaration)[0].length;
 
   while (element.lastIndex < xml.length) {
     const tag = element.exec(xml);
@@ -72,8 +81,13 @@ const elements = (xml) => {
         attributes.set(key, double ?? single);
       }
 
+      if (open.length === 0 && (found.length > 0 || name !== 'gupdate')) {
+        throw new Error('the answer was not in the expected format');
+      }
+
       found.push({ attributes, name, path: open.join('/') });
       if (empty === '') open.push(name);
+      if (open.length > deepestAnswer) throw new Error('the answer was not in the expected format');
     }
   }
 

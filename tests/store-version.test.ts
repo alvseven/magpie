@@ -143,6 +143,7 @@ describe('store version check', () => {
   });
 
   const id = 'cmpjnlgenjgmbodjohafgnppddpbhcja';
+  const bare = (xml: string) => xml.replace(/^<\?xml[^>]*\?>/, '');
   const low = '<updatecheck status="ok" version="0.0.1"/>';
 
   // The real service sends none of these. Each one hides a low version where a loose reader would find it.
@@ -159,13 +160,40 @@ describe('store version check', () => {
     ['an extension the store reports an error for', `<gupdate><app appid="${id}" status="error-unknownApplication">${low}</app></gupdate>`],
     ['an entry with no version', answer('<updatecheck status="ok"/>')],
     ['an element that is never closed', `<gupdate><app appid="${id}" status="ok">${low}`],
-    ['text after the answer', `${published('0.0.1')}<updatecheck status="ok" version="0.0.1"/>`],
+    ['text after the answer', `${published('0.0.1')}tail`],
+    ['a second root after the answer', `${published('0.0.1')}<junk/>`],
+    ['a second root before the answer', `<gupdate/>${bare(published('0.0.1'))}`],
+    ['a root that is not the expected one', `<root><gupdate><app appid="${id}" status="ok">${low}</app></gupdate></root>`],
+    ['a second extension', `<gupdate><app appid="${id}" status="ok">${low}</app><app appid="other" status="ok"/></gupdate>`],
+    ['an entry beside a closed extension', `<gupdate><app appid="${id}" status="ok"/>${low}</gupdate>`],
+    ['an entry whose status is not ok', answer('<updatecheck status="noupdate" version="0.0.1"/>')],
+    ['a closing tag with another name', `<gupdate><app appid="${id}" status="ok">${low}</appx></gupdate>`],
+    ['a closing tag with attributes', `<gupdate><app appid="${id}" status="ok">${low}</app status="ok"></gupdate>`],
+    ['an attribute value with a tag in it', answer('<updatecheck status="ok" version="0.0.1" note="<x"/>')],
+    ['a space that is not an XML space', answer('<updatecheck\u00A0status="ok" version="0.0.1"/>')],
+    ['another declared encoding', `<?xml version="1.0" encoding="UTF-7"?>${bare(answer(low))}`],
+    ['a declaration it does not know', `<?xml version="1.0" encoding="UTF-8" extra="1"?>${bare(answer(low))}`],
+    ['an answer far larger than the real one', answer(low + '<daystart/>'.repeat(10_000))],
+    ['elements nested far deeper than the real one', answer(`${low}${'<a>'.repeat(50)}${'</a>'.repeat(50)}`)],
     ['text between the elements', answer(`${low} version="0.0.1"`)],
   ])('does not pass on %s', async (_name, body) => {
     const result = await check('0.2.1', storeWith(body).url);
 
     expect(result.code).toBe(2);
     expect(result.output).toContain('Could not read');
+  });
+
+  test.each([
+    ['a byte order mark', `\uFEFF${published('0.2.1')}`],
+    ['no declaration', bare(published('0.2.1'))],
+    ['line breaks between elements', published('0.2.1').replaceAll('><', '>\r\n  <')],
+    ['an escaped character in a value', answer('<updatecheck codebase="https://example.invalid/?a=1&amp;b=2" status="ok" version="0.2.1"/>')],
+    ['an element it has not seen before', answer(`<notice text="hello"/>${entry('0.2.1')}`)],
+  ])('still reads an answer with %s', async (_name, body) => {
+    const result = await check('0.2.2', storeWith(body).url);
+
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('has 0.2.1');
   });
 
   test('reads the real shape of the answer', async () => {
