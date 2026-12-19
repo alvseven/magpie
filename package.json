@@ -11,7 +11,8 @@
     "lint:fix": "oxlint --fix",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "bun test",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

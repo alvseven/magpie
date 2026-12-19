@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuses a commit whose staged changes contain a secret.
+# magpie is public: a committed key is public the moment it is pushed.
+set -eu
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "magpie: gitleaks is not installed, so this commit cannot be checked for secrets." >&2
+  echo "Install it (macOS: brew install gitleaks, others: https://github.com/gitleaks/gitleaks#installing) and commit again." >&2
+  exit 1
+fi
+
+exec gitleaks git --pre-commit --staged --redact --verbose --no-banner
