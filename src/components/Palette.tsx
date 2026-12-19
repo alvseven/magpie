@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { applyFilters } from '@/lib/filter';
 import type { Bookmark } from '@/lib/types';
-import { SearchIcon } from './icons';
+import { SearchIcon, SparkleIcon } from './icons';
 import { Avatar } from './ui';
 
 export interface Command {
@@ -18,6 +18,7 @@ interface Props {
   commands: Command[];
   bookmarks: Bookmark[];
   onSearch: (query: string) => void;
+  onAsk: (question: string) => void;
   onOpen: (id: string) => void;
   onClose: () => void;
 }
@@ -26,7 +27,7 @@ interface Entry extends Omit<Command, 'section'> {
   section: string;
 }
 
-export function Palette({ commands, bookmarks, onSearch, onOpen, onClose }: Props) {
+export function Palette({ commands, bookmarks, onSearch, onAsk, onOpen, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -49,9 +50,10 @@ export function Palette({ commands, bookmarks, onSearch, onOpen, onClose }: Prop
         run: () => onOpen(b.id),
       })),
       { id: 'search', section: 'Search', label: `Search bookmarks for “${query.trim()}”`, icon: <SearchIcon />, run: () => onSearch(query.trim()) },
+      { id: 'ask', section: 'Search', label: `Ask AI “${query.trim()}”`, icon: <SparkleIcon />, run: () => onAsk(query.trim()) },
     );
     return matched;
-  }, [q, query, commands, bookmarks, onOpen, onSearch]);
+  }, [q, query, commands, bookmarks, onOpen, onSearch, onAsk]);
 
   useEffect(() => {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });

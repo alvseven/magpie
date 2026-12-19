@@ -4,6 +4,7 @@ export type View =
   | { type: 'all' }
   | { type: 'untagged' }
   | { type: 'ai' }
+  | { type: 'ask' }
   | { type: 'unavailable' }
   | { type: 'folder'; id: string }
   | { type: 'tag'; id: string }
@@ -34,6 +35,7 @@ export function parseQuery(query: string) {
 }
 
 function inView(b: Bookmark, view: View) {
+  if (view.type === 'ask') return false;
   if (view.type === 'unavailable') return b.status !== 'ok';
   if (view.type === 'all') return b.status !== 'gone';
   if (b.status !== 'ok') return false;

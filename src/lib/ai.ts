@@ -33,7 +33,7 @@ const HAS_FALLBACK = /^claude-(opus-5|sonnet-5-5|fable-5-[12])/;
 const OPENAI_CHAT = /^(gpt-|o\d|chatgpt-)/;
 const OPENAI_OTHER = /audio|realtime|image|tts|transcribe|search|embedding|instruct|moderation|codex/;
 
-const SCHEMA = {
+const TAG_SCHEMA = {
   type: 'object',
   properties: {
     posts: {
@@ -122,16 +122,21 @@ export function toBatches(posts: Bookmark[]) {
   return batches;
 }
 
-export function readAnswer(raw: string, posts: Bookmark[], tags: string[], allowNew: boolean) {
-  let parsed: { posts?: unknown };
+export function parseAnswer(raw: string): Record<string, unknown> {
   try {
-    parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') return parsed;
   } catch {
-    throw new AiError("The AI sent back an answer magpie couldn't read. Run it again.");
+    // reported below, like any other answer of the wrong shape
   }
+  throw new AiError("The AI sent back an answer magpie couldn't read. Run it again.");
+}
+
+export function readAnswer(raw: string, posts: Bookmark[], tags: string[], allowNew: boolean) {
+  const parsed = parseAnswer(raw);
   const known = new Map(tags.map((t) => [t.toLowerCase(), t]));
   const picks = new Map<string, string[]>();
-  for (const entry of Array.isArray(parsed?.posts) ? parsed.posts : []) {
+  for (const entry of Array.isArray(parsed.posts) ? parsed.posts : []) {
     const post = posts[Number(entry?.n) - 1];
     if (!post || !Array.isArray(entry.tags)) continue;
     const picked: string[] = [];
@@ -151,14 +156,16 @@ export function readAnswer(raw: string, posts: Bookmark[], tags: string[], allow
   return picks;
 }
 
-async function askClaude(settings: AiSettings, system: string, content: string, signal: AbortSignal) {
+type Schema = Record<string, unknown>;
+
+async function askClaude(settings: AiSettings, system: string, content: string, schema: Schema, signal: AbortSignal) {
   const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
   const request = {
     model: settings.model,
     max_tokens: 16_000,
     system,
     messages: [{ role: 'user' as const, content }],
-    output_config: { effort: 'low' as const, format: { type: 'json_schema' as const, schema: SCHEMA } },
+    output_config: { effort: 'low' as const, format: { type: 'json_schema' as const, schema } },
   };
   const response = HAS_FALLBACK.test(settings.model)
     ? await client.beta.messages.create({ ...request, betas: [FALLBACK_BETA], fallbacks: 'default' }, { signal })
@@ -197,11 +204,11 @@ async function openai(settings: Pick<AiSettings, 'apiKey'>, path: string, signal
   }
 }
 
-async function askOpenAi(settings: AiSettings, system: string, content: string, signal: AbortSignal) {
+async function askOpenAi(settings: AiSettings, system: string, content: string, schema: Schema, signal: AbortSignal) {
   const json = await openai(settings, 'chat/completions', signal, {
     model: settings.model,
     messages: [{ role: 'system', content: system }, { role: 'user', content }],
-    response_format: { type: 'json_schema', json_schema: { name: 'tagged_posts', strict: true, schema: SCHEMA } },
+    response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } },
   });
   const choice = json.choices?.[0];
   if (choice?.finish_reason === 'length') throw new AiError('The AI ran out of room before finishing its answer. Run it again.');
@@ -209,9 +216,13 @@ async function askOpenAi(settings: AiSettings, system: string, content: string, 
   return (choice?.message?.content as string | undefined) ?? null;
 }
 
-export async function tagBatch(settings: AiSettings, posts: Bookmark[], tags: string[], examples: Examples, signal: AbortSignal): Promise<Map<string, string[]>> {
+export function complete(settings: AiSettings, system: string, content: string, schema: Schema, signal: AbortSignal) {
   const ask = settings.provider === 'anthropic' ? askClaude : askOpenAi;
-  const raw = await ask(settings, systemPrompt(settings.allowNew), toPrompt(posts, tags, examples), signal);
+  return ask(settings, system, content, schema, signal);
+}
+
+export async function tagBatch(settings: AiSettings, posts: Bookmark[], tags: string[], examples: Examples, signal: AbortSignal): Promise<Map<string, string[]>> {
+  const raw = await complete(settings, systemPrompt(settings.allowNew), toPrompt(posts, tags, examples), TAG_SCHEMA, signal);
   if (raw !== null) return readAnswer(raw, posts, tags, settings.allowNew);
   if (posts.length === 1) return new Map();
   const half = Math.ceil(posts.length / 2);
