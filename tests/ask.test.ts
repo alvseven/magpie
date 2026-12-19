@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-import { findPosts, readPlan, readReply, toQuestion } from '../src/lib/ask';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { ask, findPosts, readPlan, readReply, toQuestion } from '../src/lib/ask';
 import type { Plan } from '../src/lib/ask';
 import type { Bookmark } from '../src/lib/types';
 
@@ -116,5 +116,121 @@ describe('question and answer', () => {
     expect(sent).toContain('example.com');
     expect(sent).not.toContain('secret');
     expect(sent).toContain('Question: Why?');
+  });
+});
+
+describe('what a question sends', () => {
+  const settings = { provider: 'openai', apiKey: 'test-key-not-real', model: 'test-model', allowNew: false } as const;
+  const realFetch = globalThis.fetch;
+  const standIn = (answer: (url: Parameters<typeof fetch>[0], init?: RequestInit) => Promise<Response>) => {
+    globalThis.fetch = Object.assign(answer, { preconnect: realFetch.preconnect });
+  };
+
+  type Sent = { body: string; headers: Headers; url: string };
+
+  // Answers in the provider's place: first with a search plan, then with an answer.
+  const provider = (plan: Partial<Plan>, onRequest?: (count: number) => void) => {
+    const sent: Sent[] = [];
+    const reply = (content: string) => Response.json({ choices: [{ finish_reason: 'stop', message: { content } }] });
+
+    standIn(async (url, init) => {
+      if (init?.signal?.aborted) throw new DOMException('stopped', 'AbortError');
+      sent.push({ body: String(init?.body), headers: new Headers(init?.headers), url: String(url) });
+      onRequest?.(sent.length);
+      return sent.length === 1 ? reply(JSON.stringify(plan)) : reply(JSON.stringify({ answer: 'Here [1].', posts: [1] }));
+    });
+
+    return sent;
+  };
+
+  const request = (sent: Sent[], index: number) => {
+    const found = sent[index];
+    if (!found) throw new Error(`request ${index + 1} was never made`);
+    return found;
+  };
+
+  const library = (count: number, text: string) =>
+    Array.from({ length: count }, (_, index) => post(String(index), `${text} ${index}`, { order: index, authorHandle: 'writer' }));
+
+  const posts = (request: Sent) => {
+    const content = (JSON.parse(request.body) as { messages: { content: string }[] }).messages[1]?.content ?? '';
+    return JSON.parse(content.slice(content.indexOf('['), content.lastIndexOf(']') + 1)) as Record<string, unknown>[];
+  };
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  test('asks the provider twice, and only the provider', async () => {
+    const sent = provider({ terms: ['rust'] });
+
+    const answer = await ask(settings, 'what did I save about rust?', library(3, 'rust'), ['dev'], new AbortController().signal, () => {});
+
+    expect(sent.map((request) => request.url)).toEqual(Array(2).fill('https://api.openai.com/v1/chat/completions'));
+    expect(answer.read).toBe(3);
+  });
+
+  test('sends the key in the header and nowhere in what it writes', async () => {
+    const sent = provider({ terms: ['rust'] });
+
+    await ask(settings, 'rust?', library(3, 'rust'), [], new AbortController().signal, () => {});
+
+    for (const request of sent) {
+      expect(request.headers.get('authorization')).toBe('Bearer test-key-not-real');
+      expect(request.body).not.toContain('test-key-not-real');
+    }
+  });
+
+  test('sends no posts with the first request', async () => {
+    const sent = provider({ terms: ['rust'] });
+
+    await ask(settings, 'rust?', library(3, 'a post about rust'), ['dev'], new AbortController().signal, () => {});
+
+    expect(request(sent, 0).body).not.toContain('a post about rust');
+    expect(request(sent, 0).body).toContain('dev');
+  });
+
+  test('sends at most 40 posts when more match', async () => {
+    const sent = provider({ terms: ['rust'] });
+
+    await ask(settings, 'rust?', library(120, 'rust'), [], new AbortController().signal, () => {});
+
+    expect(posts(request(sent, 1))).toHaveLength(40);
+  });
+
+  test('sends only the listed fields of a post', async () => {
+    const sent = provider({ terms: ['rust'] });
+    const saved = post('1', 'rust', { authorAvatar: 'https://example.invalid/avatar.png', links: [{ url: 'https://example.invalid/private/path', display: '', domain: 'example.invalid' }] });
+
+    await ask(settings, 'rust?', [saved], [], new AbortController().signal, () => {});
+
+    const allowed = new Set(['n', 'author', 'text', 'posted', 'saved', 'quoting', 'links', 'tags']);
+    for (const sentPost of posts(request(sent, 1))) expect(Object.keys(sentPost).filter((key) => !allowed.has(key))).toEqual([]);
+    expect(request(sent, 1).body).not.toContain('avatar.png');
+    expect(request(sent, 1).body).not.toContain('/private/path');
+  });
+
+  test('makes no second request when nothing matches', async () => {
+    const sent = provider({ terms: ['zebra'] });
+
+    const answer = await ask(settings, 'zebra?', library(3, 'rust'), [], new AbortController().signal, () => {});
+
+    expect(sent).toHaveLength(1);
+    expect(answer.read).toBe(0);
+  });
+
+  test('sends no posts once the question was stopped', async () => {
+    const controller = new AbortController();
+    const sent = provider({ terms: ['rust'] }, (count) => {
+      if (count === 1) controller.abort();
+    });
+
+    const outcome = await ask(settings, 'rust?', library(3, 'rust'), [], controller.signal, () => {}).then(
+      () => 'answered',
+      () => 'stopped',
+    );
+
+    expect(outcome).toBe('stopped');
+    expect(sent).toHaveLength(1);
   });
 });
