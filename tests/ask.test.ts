@@ -212,7 +212,15 @@ describe('what a question sends', () => {
 
   test('sends only the listed fields of a post', async () => {
     const sent = provider({ terms: ['rust'] });
-    const saved = post('1', 'rust', { authorAvatar: 'https://example.invalid/avatar.png', links: [{ url: 'https://example.invalid/private/path', display: '', domain: 'example.invalid' }] });
+    const saved = post('1', 'rust', {
+      authorAvatar: 'https://example.invalid/avatar.png',
+      links: [{ url: 'https://example.invalid/private/path', display: '', domain: 'example.invalid' }],
+      media: [{ type: 'photo', thumb: 'https://example.invalid/photo.jpg' }],
+      quoted: { handle: 'quoted', text: 'a quoted post' },
+      tags: ['dev'],
+      createdAt: Date.parse('2024-05-02T12:00:00'),
+      bookmarkedAt: Date.parse('2024-05-03T12:00:00'),
+    });
 
     await ask(settings, 'rust?', [saved], [], new AbortController().signal, () => {});
 
@@ -220,6 +228,7 @@ describe('what a question sends', () => {
     for (const sentPost of posts(request(sent, 1))) expect(Object.keys(sentPost).filter((key) => !allowed.has(key))).toEqual([]);
     expect(request(sent, 1).body).not.toContain('avatar.png');
     expect(request(sent, 1).body).not.toContain('/private/path');
+    expect(request(sent, 1).body).not.toContain('photo.jpg');
   });
 
   test('makes no second request when nothing matches', async () => {
