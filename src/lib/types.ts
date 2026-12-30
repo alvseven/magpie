@@ -1,3 +1,5 @@
+import type { Report } from './report';
+
 export type MediaKind = 'image' | 'video' | 'gif' | 'link' | 'text';
 
 export interface Media {
@@ -88,7 +90,8 @@ export type PageMessage =
   | { kind: 'removed'; ids: string[] }
   | { kind: 'api'; api: XApiInfo }
   | { kind: 'sync-status'; phase: 'need-foreground' | 'main-done' | 'done' | 'error' | 'warning'; message?: string }
-  | { kind: 'result'; reqId: string; ok: string[]; failed: string[] };
+  | { kind: 'result'; reqId: string; ok: string[]; failed: string[] }
+  | { kind: 'report'; report: Report };
 
 export type BridgeCommand =
   | { kind: 'sync'; phase: 'main' | 'folders'; folderIds: string[] }

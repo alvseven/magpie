@@ -42,6 +42,7 @@ export function App() {
   const rediscover = useLiveQuery(async () => (await getMeta<Rediscover>('rediscover')) ?? null, []);
   const ai = useLiveQuery(async () => (await getMeta<AiSettings>('ai')) ?? null, [], null);
   const aiRun = useLiveQuery(async () => (await getMeta<AiRun>('ai-run')) ?? null, [], null);
+  const reportsOn = useLiveQuery(async () => (await getMeta<boolean>('reports')) !== false, [], true);
 
   const [filters, setFilters] = useState<Filters>({ view: { type: 'all' }, ...DEFAULTS, sort: 'saved-desc' });
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -259,6 +260,7 @@ export function App() {
       { id: 'sync', section: 'Actions', label: 'Sync from X', icon: <SyncIcon />, run: startSync },
       { id: 'triage', section: 'Actions', label: 'Triage inbox', icon: <BoltIcon />, hint: `${counts.untagged} untagged`, run: () => setTriage(true) },
       { id: 'ai', section: 'Actions', label: 'AI tagging', icon: <SparkleIcon />, run: () => setAiPanel(true) },
+      { id: 'reports', section: 'Actions', label: reportsOn ? 'Turn off error reports' : 'Turn on error reports', icon: <AlertIcon />, hint: reportsOn ? 'on' : 'off', run: () => void setMeta('reports', !reportsOn) },
       go('All bookmarks', <BookmarkIcon />, { type: 'all' }),
       go('Inbox', <InboxIcon />, { type: 'untagged' }),
       ...(counts.ai ? [go('Tagged by AI', <SparkleIcon />, { type: 'ai' })] : []),
@@ -274,7 +276,7 @@ export function App() {
         run: () => goTo({ type: 'author', id: a.handle }),
       })),
     ];
-  }, [tags, folders, authors, counts.untagged, counts.ai, goTo, startSync]);
+  }, [tags, folders, authors, counts.untagged, counts.ai, reportsOn, goTo, startSync]);
 
   const loading = !bookmarks;
 
