@@ -7,7 +7,8 @@ import pkg from '../package.json';
 // magpie keeps bookmarks on the user's machine. A change to any list here changes where data can go,
 // so it also needs a matching change in PRIVACY.md and in the store listing.
 
-const HOSTS = new Set(['x.com', 'api.x.com', 'api.openai.com', 'platform.claude.com', 'platform.openai.com']);
+// us.i.posthog.com receives error reports only: src/lib/report.ts builds them and tests/report.test.ts pins what they carry.
+const HOSTS = new Set(['x.com', 'api.x.com', 'api.openai.com', 'platform.claude.com', 'platform.openai.com', 'us.i.posthog.com']);
 const PACKAGES = new Set(['@anthropic-ai/sdk', '@fontsource-variable/inter', 'dexie', 'dexie-react-hooks', 'react', 'react-dom', 'tailwindcss']);
 const BINARY = /\.(png|jpe?g|webp|gif|ico|woff2?)$/i;
 
@@ -57,7 +58,7 @@ describe('where magpie can send data', () => {
     });
   });
 
-  test('files under src and public name only X, the two AI providers and their key pages', () => {
+  test('files under src and public name only X, the two AI providers, their key pages and the error report address', () => {
     const strangers = found(/(?:(?:https?|wss?):|['"`])\/\/([^\s/'"`?#\\)]+)/gi, (match) => {
       const host = match[1]?.split('@').pop()?.split(':')[0]?.toLowerCase();
       return host && !HOSTS.has(host) ? host : undefined;

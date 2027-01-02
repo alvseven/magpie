@@ -1,4 +1,5 @@
 import { nextFolderPage, parseFolders, parseTimeline } from '@/lib/parse';
+import { describeError, reportId } from '@/lib/report';
 import { BRIDGE_SOURCE, PAGE_SOURCE } from '@/lib/types';
 import type { BridgeCommand, PageMessage, TimelinePage } from '@/lib/types';
 
@@ -32,6 +33,15 @@ export default defineContentScript({
     let bundlesScanned = false;
 
     const post = (message: PageMessage) => window.postMessage({ source: PAGE_SOURCE, ...message }, location.origin);
+    // An X response magpie can't read is the first sign that X changed. Each kind is reported once per page.
+    const reported = new Set<string>();
+    const report = (error: unknown) => {
+      const described = describeError(error, 'content', true);
+      const id = reportId(described);
+      if (reported.has(id) || reported.size >= 5) return;
+      reported.add(id);
+      post({ kind: 'report', report: described });
+    };
     const sleep = (ms: number) =>
       new Promise<void>((resolve) => {
         setTimeout(resolve, ms);
@@ -101,8 +111,9 @@ export default defineContentScript({
           try {
             const textual = this.responseType === '' || this.responseType === 'text';
             onResponse(match.op, match.queryId, request, textual ? JSON.parse(this.responseText) : this.response);
-          } catch {
+          } catch (error) {
             // a response magpie can't read must never break the page's own request
+            report(error);
           }
         });
       }
@@ -128,10 +139,11 @@ export default defineContentScript({
             .clone()
             .json()
             .then((json) => onResponse(match.op, match.queryId, { url, headers, body }, json))
-            .catch(() => {});
+            .catch(report);
         }
-      } catch {
+      } catch (error) {
         // reading a response for magpie must never break the page's own request
+        report(error);
       }
       return response;
     };

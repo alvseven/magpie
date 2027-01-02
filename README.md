@@ -59,9 +59,10 @@ In triage: `1`–`9` apply your most used tags, `N` adds a new one, `A` accepts 
 ## Privacy
 
 - Bookmarks, tags and settings are stored in your browser's IndexedDB.
-- magpie only talks to X, using the session you are already logged in with.
+- magpie talks to X, using the session you are already logged in with.
+- When something breaks, magpie sends an error report: the error, where in the code it happened, the magpie version and the browser. It never carries a bookmark, a tag or a key, and the command palette turns it off.
 - AI tagging is off by default. If you add a key, the text of the posts being tagged, your tag names and a few example posts per tag go from your browser straight to the provider you chose. The key stays in your browser.
-- There is no account, no analytics and no backend.
+- There is no account and no analytics, and your bookmarks never reach a server of ours.
 
 The full policy is in [PRIVACY.md](PRIVACY.md).
 

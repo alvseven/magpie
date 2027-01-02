@@ -1,4 +1,6 @@
 import { applyFolderSnapshot, db, getMeta, getSync, markMissingAsGone, setMeta, upsertBookmarks } from '@/lib/db';
+import { admit, clean, describeError, REPORT_URL, reportId, syncFailure, toEvent } from '@/lib/report';
+import type { Report, ReportLogEntry } from '@/lib/report';
 import type { PageMessage, SyncState, XApiInfo } from '@/lib/types';
 
 const BOOKMARKS_URL = 'https://x.com/i/bookmarks';
@@ -19,6 +21,30 @@ export default defineBackground(() => {
   }
 
   const setSync = (state: SyncState) => setMeta('sync', state);
+
+  let reports: Promise<void> = Promise.resolve();
+  function deliver(report: Report) {
+    reports = reports.then(async () => {
+      try {
+        if ((await getMeta<boolean>('reports')) === false) return;
+        const log = admit((await getMeta<ReportLogEntry[]>('report-log')) ?? [], reportId(report), Date.now());
+        if (!log) return;
+        await setMeta('report-log', log);
+        let installId = await getMeta<string>('install-id');
+        if (!installId) {
+          installId = crypto.randomUUID();
+          await setMeta('install-id', installId);
+        }
+        const context = { version: browser.runtime.getManifest().version, installId, userAgent: navigator.userAgent, at: Date.now() };
+        await fetch(REPORT_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(toEvent(report, context)) });
+      } catch {
+        // a report that can't be sent must never break magpie
+      }
+    });
+  }
+
+  self.addEventListener('error', (event) => deliver(describeError(event.error, 'background', false)));
+  self.addEventListener('unhandledrejection', (event) => deliver(describeError(event.reason, 'background', false)));
 
   async function waitForHello(tabId: number) {
     const ready = await Promise.race([
@@ -61,7 +87,7 @@ export default defineBackground(() => {
       await enqueue(async () => {
         const latest = await getSync();
         if (latest.status === 'running' && latest.startedAt === state.startedAt) {
-          await finishSync(state, "Couldn't open X. Check your connection and try again.");
+          await finishSync(state, "Couldn't open X. Check your connection and try again.", 'background');
         }
       });
     }
@@ -77,10 +103,12 @@ export default defineBackground(() => {
   async function stopStalledSync() {
     const sync = await getSync();
     if (sync.status !== 'running' || Date.now() - (sync.activeAt ?? sync.startedAt ?? 0) < STALLED_AFTER) return;
-    await finishSync(sync, 'X stopped responding, so the sync was stopped. Sync again to continue.');
+    await finishSync(sync, 'X stopped responding, so the sync was stopped. Sync again to continue.', 'background');
   }
 
-  async function finishSync(state: SyncState, error?: string) {
+  // `reportFrom` is set for the failures that can mean magpie or X broke, not for a tab the user closed.
+  async function finishSync(state: SyncState, error?: string, reportFrom?: Report['where']) {
+    if (error && reportFrom) deliver(syncFailure(error, reportFrom));
     const count = state.startedAt ? await db.bookmarks.where('lastSeenAt').aboveOrEqual(state.startedAt).count() : 0;
     if (!error && !state.unconfirmed && count > 0 && state.startedAt) await markMissingAsGone(state.startedAt);
     await setSync(
@@ -134,7 +162,7 @@ export default defineBackground(() => {
         }
       }
       if (message.phase === 'done') await finishSync(sync);
-      if (message.phase === 'error') await finishSync(sync, message.message ?? 'Sync failed');
+      if (message.phase === 'error') await finishSync(sync, message.message ?? 'Sync failed', 'content');
     }
   }
 
@@ -181,6 +209,10 @@ export default defineBackground(() => {
     if (message?.type === 'mp:start-sync') return void startSync();
     if (message?.type === 'mp:check-sync') return enqueue(stopStalledSync);
     if (message?.type === 'mp:unbookmark') return unbookmark(message.ids);
+    if (message?.type === 'mp:report') {
+      const report = clean(message.report);
+      if (report) deliver(report);
+    }
   }
 
   let queue: Promise<unknown> = Promise.resolve();
@@ -193,7 +225,10 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const run = () => Promise.resolve(handle(message, sender.tab?.id));
     const result = message?.type === 'mp:from-page' ? enqueue(run) : run();
-    result.then(sendResponse, (error: unknown) => sendResponse({ error: error instanceof Error ? error.message : String(error) }));
+    result.then(sendResponse, (error: unknown) => {
+      deliver(describeError(error, 'background', true));
+      sendResponse({ error: error instanceof Error ? error.message : String(error) });
+    });
     return true;
   });
 

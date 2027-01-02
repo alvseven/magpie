@@ -23,7 +23,7 @@ export default defineContentScript({
         pending.delete(message.reqId);
         return;
       }
-      void send({ type: 'mp:from-page', payload: message });
+      void send(message.kind === 'report' ? { type: 'mp:report', report: message.report } : { type: 'mp:from-page', payload: message });
     });
 
     browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
