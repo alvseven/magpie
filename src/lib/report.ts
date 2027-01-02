@@ -56,8 +56,8 @@ export function scrub(text: string): string {
   return text
     .replaceAll(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'`<>)]+/gi, '<url>')
     .replaceAll(/[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}/gi, '<email>')
-    .replaceAll(/"[^"]*"|`[^`]*`/g, '<text>')
-    .replace(/["`].*$/s, '<text>')
+    .replace(/(?<=Unexpected token '.{1,2}', ).*(?= is not valid JSON)/su, '<text>')
+    .replace(/["`].*["`]|["`].*$/s, '<text>')
     .replaceAll(/(?<![A-Za-z0-9])'([^']*)'(?![A-Za-z0-9])/g, (quoted, inner: string) => (/^[A-Za-z_$][\w$]{0,39}$/.test(inner) ? quoted : '<text>'))
     .replaceAll(/(?<![\w<])@\w{1,15}\b/g, '<handle>')
     .replaceAll(/\b(?:sk|pk|phc|key)[-_][\w-]{6,}|[\w-]{24,}/gi, '<token>')

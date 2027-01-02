@@ -9,9 +9,42 @@ describe('what an error report may say', () => {
   });
 
   test('drops quoted text, which can be a piece of a post or of an answer', () => {
-    expect(scrub(`Unexpected token 'h', "hello wor"... is not valid JSON`)).toBe(`Unexpected token 'h', <text>... is not valid JSON`);
+    expect(scrub(`Unexpected token 'h', "hello wor"... is not valid JSON`)).toBe(`Unexpected token 'h', <text> is not valid JSON`);
     expect(scrub("No tag named 'my secret plans'")).toBe('No tag named <text>');
     expect(scrub('Bad value `the whole post`')).toBe('Bad value <text>');
+  });
+
+  // Chrome quotes a piece of the answer it could not read, and the piece has quotes of its own. These are V8's own
+  // messages, from made-up answers. Bun words them differently, so they are written out here.
+  test('drops the whole piece of an answer that Chrome quotes, whatever quotes are inside it', () => {
+    const sent = [
+      `Unexpected token 'o', ...""someone",oops,"zzzz"... is not valid JSON`,
+      `Unexpected token 'h', "hello {"fu"... is not valid JSON`,
+      `Unexpected token 'u', ...","pinned":undefined,"... is not valid JSON`,
+      `Unexpected token 'm', "{"note": my secret "... is not valid JSON`,
+      `Unexpected token 's', ..."22222222, someone sa"... is not valid JSON`,
+      `Unexpected token '<', "<!DOCTYPE "... is not valid JSON`,
+    ].map(scrub);
+    for (const message of sent) expect(message).toMatch(/^Unexpected token (?:'\w'|<text>), <text> is not valid JSON$/);
+    // when the bad character is itself a quote, the rest of the message goes with it
+    expect(scrub('Unexpected token \'`\', "{"a":`tick someone`}" is not valid JSON')).toBe("Unexpected token '<text>");
+    expect(scrub(`"undefined" is not valid JSON`)).toBe('<text> is not valid JSON');
+    expect(scrub(`Expected ',' or '}' after property value in JSON at position 20 (line 1 column 21)`)).toBe(
+      'Expected <text> or <text> after property value in JSON at position 20 (line 1 column 21)',
+    );
+  });
+
+  test('drops everything from the first quote to the last one, not pair by pair', () => {
+    expect(scrub('bad value "a"someone"b" in the answer')).toBe('bad value <text> in the answer');
+    expect(scrub('bad value `a`someone"b` end')).toBe('bad value <text> end');
+    expect(scrub('cut short "someone said')).toBe('cut short <text>');
+  });
+
+  // A word in single quotes that looks like a name stays, for messages like "reading 'length'". A handle or a tag
+  // written that way would stay too. None of magpie's own messages quotes one, and the browser's only quote code names.
+  test('keeps a name in single quotes, and only a name', () => {
+    expect(scrub("Cannot read properties of null (reading 'length')")).toBe("Cannot read properties of null (reading 'length')");
+    expect(scrub("No tag named 'two words'")).toBe('No tag named <text>');
   });
 
   test('drops keys, addresses, handles, emails and ids', () => {
